@@ -665,5 +665,56 @@ await test("slettes serien, blir tingene stående uten serie", async () => {
   eq((await sql("select count(*)::int as n from items where title = 'Fotball' and series_id is null")).map((r) => r.n), [2]);
 });
 
+// ── Gjennomgang 30.11: skaper kan ikke endres, flytting via prosjekt følges ──
+await test("ingen kan endre hvem som laget en ting (barnet kan ikke «ta» en vare og slette den)", async () => {
+  const vare = (await as(famOwner.uid, "insert into items (workspace_id, project_id, kind, title) values ($1, $2, 'task', 'Smør') returning id", [fam, shopList]))[0].id;
+  await fails(as(child.uid, "update items set created_by_profile_id = $1 where id = $2", [child.pid, vare]), /skaper kan ikke endres/);
+  eq((await as(child.uid, "delete from items where id = $1 returning 1", [vare])).length, 0, "barnet kan fortsatt ikke slette den");
+  await fails(as(famOwner.uid, "update items set created_by_profile_id = null where id = $1", [vare]), /skaper kan ikke endres/);
+  await as(child.uid, "update items set status = 'done' where id = $1", [vare]);
+});
+
+await test("barnet kan ikke ta over eller slette prosjektet Handleliste", async () => {
+  await fails(as(child.uid, "update projects set created_by_profile_id = $1 where id = $2", [child.pid, shopList]), /skaper kan ikke endres/);
+  eq((await as(child.uid, "delete from projects where id = $1 returning 1", [shopList])).length, 0);
+});
+
+await test("skaper på sjekkliste og serie kan heller ikke endres", async () => {
+  const t = (await as(child.uid, "insert into items (workspace_id, kind, title) values ($1, 'task', 'Pakk') returning id", [fam]))[0].id;
+  const c = (await as(famOwner.uid, "insert into checklist_items (item_id, text) values ($1, 'Sokker') returning id", [t]))[0].id;
+  await fails(as(child.uid, "update checklist_items set created_by_profile_id = $1 where id = $2", [child.pid, c]), /skaper kan ikke endres/);
+  const s2 = (await as(famOwner.uid, "insert into item_series (workspace_id, freq, starts_on, until_date) values ($1, 'daily', '2026-12-01', '2026-12-05') returning id", [fam]))[0].id;
+  await fails(as(child.uid, "update item_series set created_by_profile_id = $1 where id = $2", [child.pid, s2]), /skaper kan ikke endres/);
+});
+
+await test("flyttes en ting til et prosjekt i et annet område, følger personene med (og de som ikke er med der faller av)", async () => {
+  const privat = (await one("select id from workspaces where owner_profile_id = $1 and kind = 'private'", [famOwner.pid])).id;
+  const pp = (await as(famOwner.uid, "insert into projects (workspace_id, name) values ($1, 'Eget') returning id", [privat]))[0].id;
+  const t = (await as(famOwner.uid, "insert into items (workspace_id, kind, title, starts_at) values ($1, 'appointment', 'Kamp 2', now()) returning id", [fam]))[0].id;
+  await as(famOwner.uid, "insert into item_people (item_id, profile_id) values ($1, $2), ($1, $3)", [t, famOwner.pid, child.pid]);
+  await as(famOwner.uid, "update items set project_id = $1 where id = $2", [pp, t]);
+  const rows = await sql("select profile_id, workspace_id from item_people where item_id = $1", [t]);
+  eq(rows.map((r) => [r.profile_id, r.workspace_id]), [[famOwner.pid, privat]]);
+});
+
+await test("flyttes en ting via prosjekt til et annet område, kobles den fra serien", async () => {
+  const privat = (await one("select id from workspaces where owner_profile_id = $1 and kind = 'private'", [famOwner.pid])).id;
+  const pp = (await one("select id from projects where workspace_id = $1 and name = 'Eget'", [privat])).id;
+  const s3 = (await as(famOwner.uid, "insert into item_series (workspace_id, freq, starts_on, until_date) values ($1, 'daily', '2026-12-01', '2026-12-05') returning id", [fam]))[0].id;
+  const t = (await as(famOwner.uid, "insert into items (workspace_id, kind, title, due_date, series_id, occurrence_date) values ($1, 'task', 'Mate katten', '2026-12-01', $2, '2026-12-01') returning id", [fam, s3]))[0].id;
+  eq((await one("select series_id from items where id = $1", [t])).series_id, s3, "koblet før flytting");
+  await as(famOwner.uid, "update items set project_id = $1 where id = $2", [pp, t]);
+  eq((await one("select series_id from items where id = $1", [t])).series_id, null);
+});
+
+await test("en serie i Familie kan brukes av et prosjekt i Familie (raden får område fra prosjektet)", async () => {
+  const fp = (await as(famOwner.uid, "insert into projects (workspace_id, name) values ($1, 'Fotball') returning id", [fam]))[0].id;
+  const s4 = (await as(famOwner.uid, "insert into item_series (workspace_id, freq, starts_on, until_date) values ($1, 'daily', '2026-12-01', '2026-12-05') returning id", [fam]))[0].id;
+  const jobb = (await one("select id from workspaces where owner_profile_id = $1 and kind = 'private'", [famOwner.pid])).id;
+  // Appen sender standardområdet, men prosjektet ligger i Familie
+  const r = await as(famOwner.uid, "insert into items (workspace_id, project_id, kind, title, due_date, series_id, occurrence_date) values ($1, $2, 'task', 'Trening', '2026-12-01', $3, '2026-12-01') returning workspace_id, series_id", [jobb, fp, s4]);
+  eq([r[0].workspace_id, r[0].series_id], [fam, s4]);
+});
+
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);
 process.exit(failures.length ? 1 : 0);

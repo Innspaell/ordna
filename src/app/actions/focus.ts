@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { focusDecision, FOCUS_LIMIT } from "@/lib/focus";
 import { osloToday } from "@/lib/quick-add/parse";
+import { loadFamilyView, myFocus, PERSON_COLS, type PersonFields } from "@/lib/family-view";
 
 export type FocusResult = { ok: true } | { ok: false; full?: boolean; message: string };
 
@@ -14,15 +15,15 @@ export async function pickForToday(itemId: string): Promise<FocusResult> {
   if (!UUID.test(itemId)) return { ok: false, message: "Ukjent oppgave." };
   const supabase = await createClient();
   const today = osloToday();
-  const { data: current, error } = await supabase
-    .from("items")
-    .select("id")
-    .eq("kind", "task")
-    .eq("focus_date", today)
-    .not("status", "in", "(done,cancelled)");
+  const [{ data: current, error }, fv] = await Promise.all([
+    supabase.from("items").select(`id, ${PERSON_COLS}`).eq("kind", "task").eq("focus_date", today).not("status", "in", "(done,cancelled)"),
+    loadFamilyView(supabase),
+  ]);
   if (error) return { ok: false, message: "Kunne ikke hente fokus." };
 
-  const decision = focusDecision((current ?? []).map((r) => r.id as string), itemId);
+  // Bare dine egne fokus teller mot grensen (ikke resten av familiens)
+  const mine = ((current ?? []) as unknown as (PersonFields & { id: string })[]).filter((r) => myFocus(r, fv));
+  const decision = focusDecision(mine.map((r) => r.id), itemId);
   if (decision === "already") return { ok: true };
   if (decision === "full") return { ok: false, full: true, message: `Du har allerede ${FOCUS_LIMIT} fokusoppgaver i dag. Fjern en først.` };
 

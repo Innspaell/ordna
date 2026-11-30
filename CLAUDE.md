@@ -130,4 +130,11 @@ Konseptdokument: https://claude.ai/artifact/P3PGk1LMNZxLQdUT872wNh
 - Sted med forslag (18.11): ingen databaseendring, stedet lagres fortsatt som tekst.
   - /api/sted (bare innlogget): steder brukt før (recentPlaces) + Google Places Autocomplete (New) med GOOGLE_MAPS_API_KEY på serveren. Uten nøkkel: bare brukte steder.
   - src/lib/places.ts (fromGoogle, mergePlaces, autocompleteBody med vekt på Stjørdal, mapsUrl; 6 tester). PlaceInput med «Kart»-lenke i AppointmentEditor.
+- Rettelser etter kodegjennomgang (30.11, Sonnet): migrasjon 20261130052048_gjennomgang kjørt i prod.
+  - keep_created_by: innloggede kan ikke endre created_by_profile_id (projects, items, checklist_items, item_series).
+  - items_people_follow og items_series_guard fyrer på enhver endring av workspace_id (også via project_id).
+  - saveSeries: serien legges i prosjektets område, sjekker koblingen og ruller tilbake ved feil (også personer). setSeriesUntil legger inn rader før sluttdato endres.
+  - setPeople «fremover» i få kall. Fokusgrensen teller bare egne (myFocus). Handlelisten lytter på DELETE uten filter.
+  - Barnekode gis tilbake hvis innloggingen feiler; 1,5 s ventetid ved feil kode. /api/sted: høyst 300 Google-søk per person per døgn (usage_events «place_search»).
+  - Ikke rettet ennå: invitasjon med godkjenning for voksne, kolonnerettigheter på workspaces, logging ved sletting av hele områder.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

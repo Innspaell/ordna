@@ -35,7 +35,13 @@ export async function makeRecurring(itemId: string, input: { freq: Freq; weekday
   const people = ((item.item_people ?? []) as { profile_id: string }[]).map((p) => p.profile_id);
   const res = await saveSeries(supabase, templateOf(item as unknown as ItemRow), rule, people, { skip: occurrences(rule).filter((d) => d <= date), existingId: itemId });
   if (!res.ok) return res;
-  await supabase.from("items").update({ series_id: res.seriesId, occurrence_date: date }).eq("id", itemId);
+  const { data: linked, error: linkErr } = await supabase.from("items").update({ series_id: res.seriesId, occurrence_date: date }).eq("id", itemId).select("series_id");
+  if (linkErr || linked?.[0]?.series_id !== res.seriesId) {
+    const others = res.ids.filter((id) => id !== itemId);
+    for (let i = 0; i < others.length; i += 200) await supabase.from("items").delete().in("id", others.slice(i, i + 200));
+    await supabase.from("item_series").delete().eq("id", res.seriesId);
+    return { ok: false, message: "Kunne ikke lagre gjentakelsen." };
+  }
   revalidatePath("/", "layout");
   return { ok: true, count: res.ids.length };
 }
@@ -50,26 +56,36 @@ export async function setSeriesUntil(itemId: string, until: string | null): Prom
   if (!series) return { ok: false, message: "Fant ikke serien." };
   if (!until && series.freq !== "yearly") return { ok: false, message: "Velg til og med når." };
 
-  const { error } = await supabase.from("item_series").update({ until_date: until }).eq("id", series.id);
-  if (error) return { ok: false, message: /until_range/.test(error.message) ? "Til og med må være etter start og høyst to år frem." : "Kunne ikke lagre." };
-
+  // Sjekk sluttdatoen mot reglene før noe endres
+  if (until && (until < series.starts_on || until > `${Number(series.starts_on.slice(0, 4)) + 2}${series.starts_on.slice(4)}`)) {
+    return { ok: false, message: "Til og med må være etter start og høyst to år frem." };
+  }
   const { data: lastRow } = await supabase.from("items").select(ITEM_COLS).eq("series_id", series.id).order("occurrence_date", { ascending: false }).limit(1).maybeSingle();
   const last = lastRow as unknown as ItemRow | null;
-  const lastDate = (last?.occurrence_date as string | undefined) ?? series.starts_on;
+  const lastDate = last?.occurrence_date ?? series.starts_on;
+
   if (until && until < lastDate) {
-    await supabase.from("items").delete().eq("series_id", series.id).gt("occurrence_date", until).neq("status", "done");
+    // Kortere: slett de senere gangene som ikke er gjort
+    const { error: de } = await supabase.from("items").delete().eq("series_id", series.id).gt("occurrence_date", until).neq("status", "done");
+    if (de) return { ok: false, message: "Kunne ikke korte ned serien." };
   } else if (last) {
-    const rule = { ...series, until_date: until } as SeriesRule;
-    const dates = occurrences(rule).filter((d) => d > lastDate);
+    // Lengre: legg inn de nye gangene først, så serien ikke får en sluttdato den ikke har rader for
+    const dates = occurrences({ ...series, until_date: until } as SeriesRule).filter((d) => d > lastDate);
     if (dates.length) {
-      const rows = seriesRows(templateOf(last), dates, series.id);
-      const { data: added, error: e } = await supabase.from("items").insert(rows).select("id");
+      const { data: added, error: e } = await supabase.from("items").insert(seriesRows(templateOf(last), dates, series.id)).select("id");
       if (e) return { ok: false, message: "Kunne ikke legge inn de nye gangene." };
+      const addedIds = (added ?? []).map((a) => a.id as string);
       const people = (last.item_people ?? []).map((p) => p.profile_id);
-      const links = (added ?? []).flatMap((a) => people.map((p) => ({ item_id: a.id, profile_id: p })));
-      if (links.length) await supabase.from("item_people").insert(links);
+      const links = addedIds.flatMap((id) => people.map((p) => ({ item_id: id, profile_id: p })));
+      const { error: pe } = links.length ? await supabase.from("item_people").insert(links) : { error: null };
+      if (pe) {
+        await supabase.from("items").delete().in("id", addedIds);
+        return { ok: false, message: "Kunne ikke legge på personene. Ingenting er endret." };
+      }
     }
   }
+  const { error } = await supabase.from("item_series").update({ until_date: until }).eq("id", series.id);
+  if (error) return { ok: false, message: "Kunne ikke lagre til og med." };
   revalidatePath("/", "layout");
   return { ok: true };
 }

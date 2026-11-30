@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
 
   const key = process.env.GOOGLE_MAPS_API_KEY;
   let google: PlaceSuggestion[] = [];
-  if (key && q.trim().length >= 3) {
+  if (key && q.trim().length >= 3 && (await underDailyLimit(supabase))) {
     try {
       const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
         method: "POST",
@@ -35,4 +35,16 @@ export async function GET(req: NextRequest) {
     }
   }
   return NextResponse.json({ suggestions: mergePlaces(recent, google), google: !!key });
+}
+
+/** Høyst DAILY_LIMIT søk mot Google per person siste døgn. Hvert søk logges i usage_events. */
+const DAILY_LIMIT = 300;
+async function underDailyLimit(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
+  const { data: pid } = await supabase.rpc("current_profile_id");
+  if (!pid) return false;
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const { count } = await supabase.from("usage_events").select("id", { count: "exact", head: true }).eq("profile_id", pid).eq("event", "place_search").gte("created_at", since);
+  if ((count ?? 0) >= DAILY_LIMIT) return false;
+  await supabase.from("usage_events").insert({ profile_id: pid, event: "place_search" });
+  return true;
 }

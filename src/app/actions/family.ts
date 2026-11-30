@@ -138,27 +138,39 @@ export async function redeemChildCode(input: string): Promise<FamilyResult> {
   if (!admin) return { ok: false, message: "Innlogging med kode er ikke slått på ennå." };
 
   const now = new Date().toISOString();
+  // Reserver koden (kan bare skje én gang samtidig); gis tilbake hvis innloggingen feiler
   const { data: row } = await admin
     .from("child_login_codes")
     .update({ used_at: now })
     .eq("code_hash", hashCode(code))
     .is("used_at", null)
     .gt("expires_at", now)
-    .select("profile_id")
+    .select("id, profile_id")
     .maybeSingle();
-  if (!row) return { ok: false, message: "Koden er feil, brukt eller utløpt. Be en voksen om en ny." };
+  if (!row) {
+    // Gjør gjetting tregt
+    await new Promise((r) => setTimeout(r, 1500));
+    return { ok: false, message: "Koden er feil, brukt eller utløpt. Be en voksen om en ny." };
+  }
+  const release = () => admin.from("child_login_codes").update({ used_at: null }).eq("id", row.id).eq("used_at", now);
 
   const { data: profile } = await admin.from("profiles").select("auth_user_id").eq("id", row.profile_id).single();
-  if (!profile?.auth_user_id) return { ok: false, message: "Fant ikke profilen." };
-  const { data: u } = await admin.auth.admin.getUserById(profile.auth_user_id as string);
-  if (!u.user?.email) return { ok: false, message: "Fant ikke innloggingen." };
-
+  const { data: u } = profile?.auth_user_id ? await admin.auth.admin.getUserById(profile.auth_user_id as string) : { data: { user: null } };
+  if (!u.user?.email) {
+    await release();
+    return { ok: false, message: "Fant ikke innloggingen. Prøv igjen." };
+  }
   const { data: link, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: u.user.email });
-  if (error || !link.properties?.hashed_token) return { ok: false, message: "Kunne ikke logge inn. Prøv igjen." };
-
+  if (error || !link.properties?.hashed_token) {
+    await release();
+    return { ok: false, message: "Kunne ikke logge inn. Prøv igjen." };
+  }
   const supabase = await createClient();
   const { error: vErr } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: link.properties.hashed_token });
-  if (vErr) return { ok: false, message: "Kunne ikke logge inn. Prøv igjen." };
+  if (vErr) {
+    await release();
+    return { ok: false, message: "Kunne ikke logge inn. Prøv igjen." };
+  }
   return { ok: true };
 }
 

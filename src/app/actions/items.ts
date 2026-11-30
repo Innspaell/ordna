@@ -164,9 +164,22 @@ export async function setPeople(itemId: string, profileIds: string[], scope: Sco
   if (!UUID.test(itemId) || profileIds.some((p) => !UUID.test(p)) || profileIds.length > 20) return { ok: false, message: "Ukjent person." };
   const supabase = await createClient();
   if (scope === "future") {
-    for (const r of await scopeRows(supabase, itemId, scope)) {
-      const res = await setPeopleOn(supabase, r.id, profileIds);
-      if (!res.ok) return res;
+    // Samme personer på denne og resten av serien: fjern alt, legg inn på nytt (få kall, også for lange serier)
+    const ids = (await scopeRows(supabase, itemId, scope)).map((r) => r.id);
+    const { data: before } = await supabase.from("item_people").select("item_id, profile_id").in("item_id", ids);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabase.from("item_people").delete().in("item_id", ids.slice(i, i + 200));
+      if (error) return { ok: false, message: "Kunne ikke lagre hvem." };
+    }
+    const links = ids.flatMap((id) => profileIds.map((p) => ({ item_id: id, profile_id: p })));
+    for (let i = 0; i < links.length; i += 500) {
+      const { error } = await supabase.from("item_people").insert(links.slice(i, i + 500));
+      if (error) {
+        // Sett tilbake slik det var
+        await supabase.from("item_people").delete().in("item_id", ids);
+        if (before?.length) await supabase.from("item_people").insert(before);
+        return { ok: false, message: /ikke med/.test(error.message) ? "Personen er ikke med i dette området." : "Kunne ikke lagre hvem." };
+      }
     }
     revalidatePath("/", "layout");
     return { ok: true };

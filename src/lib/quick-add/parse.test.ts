@@ -361,3 +361,17 @@ describe("gjentakelser", () => {
     expect(r.repeat).toBeUndefined();
   });
 });
+
+describe("sommertid (Oslo)", () => {
+  it("vanlige tider rundt skiftet blir riktige i UTC", () => {
+    expect(osloToUtcIso("2027-03-27", "17:30")).toBe("2027-03-27T16:30:00.000Z");
+    expect(osloToUtcIso("2027-03-29", "17:30")).toBe("2027-03-29T15:30:00.000Z");
+  });
+  it("02:30 natt til sommertid finnes ikke: blir 03:30 sommertid", () => {
+    expect(osloToUtcIso("2027-03-28", "02:30")).toBe("2027-03-28T01:30:00.000Z");
+    expect(osloToUtcIso("2027-03-28", "03:30")).toBe("2027-03-28T01:30:00.000Z");
+  });
+  it("02:30 natt til vintertid finnes to ganger: den siste (vintertid) brukes", () => {
+    expect(osloToUtcIso("2027-10-31", "02:30")).toBe("2027-10-31T01:30:00.000Z");
+  });
+});

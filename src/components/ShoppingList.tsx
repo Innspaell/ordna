@@ -25,6 +25,11 @@ export function ShoppingList({ projectId, rows, recent }: { projectId: string; r
     undoTimer.current = setTimeout(() => setUndo(null), 10000);
   };
 
+  const idsRef = useRef(new Set<string>());
+  useEffect(() => {
+    idsRef.current = new Set(rows.map((r) => r.id));
+  }, [rows]);
+
   // Ny tilstand fra serveren (egen eller andres endring) erstatter det vi viste midlertidig
   useEffect(() => setFlip({}), [rows]);
 
@@ -38,7 +43,13 @@ export function ShoppingList({ projectId, rows, recent }: { projectId: string; r
     const supabase = createClient();
     const channel = supabase
       .channel(`handleliste-${projectId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "items", filter: `project_id=eq.${projectId}` }, refresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "items", filter: `project_id=eq.${projectId}` }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "items", filter: `project_id=eq.${projectId}` }, refresh)
+      // Slettinger har bare id-en med seg og kan ikke filtreres på liste; last på nytt hvis id-en står på listen
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "items" }, (p) => {
+        const id = (p.old as { id?: string } | null)?.id;
+        if (id && idsRef.current.has(id)) refresh();
+      })
       .subscribe();
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();
