@@ -179,5 +179,9 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - /middag?uke=: ukeplan (MealWeek) med forslag fra oppskrifter og nylige middager, «Handle til uka» (avkrysning → handlelista). /middag/oppskrifter (søk), /middag/oppskrifter/[id|ny] (RecipeEditor: porsjoner, til handlelista, sett på middagsplanen).
   - Middagen vises i kalenderen (WeekDay.meal, MealLine) og på forsiden («Middag»-rad under I dag). Lenke fra Handleliste. Middag i sidemenyen på PC.
   - Familio-ideer ikke laget ennå: kategorier i handlelista, matlager, tilpassbar forside med kort, egen personvisning i kalenderen.
+- Hvem kjører og henter (3.12), valgfritt: migrasjon 20261203224536_kjoring kjørt i prod.
+  - items.driver_profile_id / pickup_profile_id (bare avtaler; personen må være med i området; ved flytting fjernes de som ikke er med). Begge får påminnelsen (claim_due_reminders).
+  - AppointmentEditor: skjult bak «+ Hvem kjører og henter?», bare voksne (loadItemPeople.adults). appointmentPatch validerer.
+  - driveText i people.ts, driveOf i family-view.ts: «Erlend kjører · Marthe henter» på I dag og Dag; 🚗 på uka (mobil).
 - Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

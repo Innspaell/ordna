@@ -29,6 +29,8 @@ export type WeekItem = {
   is_work?: boolean;
   /** Sted på avtalen */
   location?: string | null;
+  /** «Erlend kjører · Marthe henter» */
+  drive?: string | null;
 };
 
 export type PersonTag = { key: string; name: string; color: string; initial: string };
@@ -44,6 +46,7 @@ export type WeekEntry = {
   /** Kort tid til høyre på mobil: «08:30», «09–15» for opptatt, «Hele dagen». Tom for oppgaver. */
   short: string;
   place?: string | null;
+  drive?: string | null;
   tone: Tone;
   projectId: string | null;
   projectName: string | null;
@@ -104,7 +107,7 @@ export function buildRange(items: WeekItem[], start: string, length: number, tod
   const todayInWeek = today >= start && today <= end;
   const placed: { date: string; entry: WeekEntry }[] = [];
 
-  const base = (i: WeekItem) => ({ id: i.id, kind: i.kind, title: i.title, projectId: i.project_id, projectName: i.project_name, personName: i.person_name ?? null, personKeys: i.person_keys ?? [], personTags: i.person_tags ?? [], repeats: !!i.series_id, cancelled: i.status === "cancelled", busy: i.busy ?? null, work: !!i.is_work, place: i.location ?? null, short: "" });
+  const base = (i: WeekItem) => ({ id: i.id, kind: i.kind, title: i.title, projectId: i.project_id, projectName: i.project_name, personName: i.person_name ?? null, personKeys: i.person_keys ?? [], personTags: i.person_tags ?? [], repeats: !!i.series_id, cancelled: i.status === "cancelled", busy: i.busy ?? null, work: !!i.is_work, place: i.location ?? null, drive: i.drive ?? null, short: "" });
 
   for (const i of items) {
     if (i.kind === "appointment" && i.starts_at) {

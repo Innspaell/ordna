@@ -146,3 +146,15 @@ describe("påminnelse i redigering", () => {
     expect(none.ok && "remind_minutes" in none.patch).toBe(false);
   });
 });
+
+describe("kjører og henter", () => {
+  const base = { title: "Kamp", date: "2027-02-06", start: "11:00", end: "", all_day: false };
+  const id = "11111111-2222-3333-4444-555555555555";
+  it("valgfritt; id eller tomt", () => {
+    const r = appointmentPatch({ ...base, driver_profile_id: id, pickup_profile_id: null });
+    expect(r.ok && [r.patch.driver_profile_id, r.patch.pickup_profile_id]).toEqual([id, null]);
+    expect(appointmentPatch({ ...base, driver_profile_id: "ikke-en-id" }).ok).toBe(false);
+    const none = appointmentPatch(base);
+    expect(none.ok && "driver_profile_id" in none.patch).toBe(false);
+  });
+});

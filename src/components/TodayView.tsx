@@ -145,7 +145,7 @@ const when = (a: DayAppointment) => {
 function AppointmentRow({ a }: { a: DayAppointment }) {
   if (a.busy) return <BusyRow a={a} />;
   const color = tagColor(a.personTags, APPOINTMENT_COLOR);
-  const sub = [a.location, a.project].filter(Boolean).join(" · ");
+  const sub = [a.location, a.drive, a.project].filter(Boolean).join(" · ");
   const done = a.past || a.status === "cancelled";
   // Ferdig for i dag: hvit og grå kant. Din egen jobb: hvit med JOBB-merke. Ellers: lys bakgrunn i personens farge.
   const style = done

@@ -28,6 +28,8 @@ export type DayItem = {
   work?: boolean;
   /** Sted på avtalen */
   location?: string | null;
+  /** «Erlend kjører · Marthe henter» */
+  drive?: string | null;
 };
 
 /** span: del av en avtale over flere dager (første, midtre eller siste dag), ellers null. */

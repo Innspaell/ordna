@@ -19,7 +19,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
   const [{ data: item }, { projects }] = await Promise.all([
     supabase
       .from("items")
-      .select("id, title, starts_at, ends_at, all_day, location, notes, remind_minutes, project_id, parent_id, workspace_id, status, series_id, occurrence_date, projects(name)")
+      .select("id, title, starts_at, ends_at, all_day, location, notes, remind_minutes, driver_profile_id, pickup_profile_id, project_id, parent_id, workspace_id, status, series_id, occurrence_date, projects(name)")
       .eq("id", id)
       .eq("kind", "appointment")
       .maybeSingle(),
@@ -44,6 +44,8 @@ export default async function AppointmentPage({ params }: { params: Promise<{ id
     placeId: (item.parent_id as string | null) ?? (item.project_id as string | null) ?? "",
     cancelled: item.status === "cancelled",
     remind_minutes: (item.remind_minutes as number | null) ?? null,
+    driver: (item.driver_profile_id as string | null) ?? "",
+    pickup: (item.pickup_profile_id as string | null) ?? "",
   };
   const projectName = (item.projects as unknown as { name: string } | null)?.name;
   const back = item.project_id ? { href: `/prosjekter/${item.project_id}`, label: projectName ?? "Prosjekt" } : { href: "/", label: "I dag" };

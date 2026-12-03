@@ -3,7 +3,7 @@
  */
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { showsWork, SELECTION_COOKIE, SHARED, SHARED_COLOR, isMyFocus, isShown, parseSelection, personColor, personKeys, type Person } from "./people";
+import { driveText, showsWork, SELECTION_COOKIE, SHARED, SHARED_COLOR, isMyFocus, isShown, parseSelection, personColor, personKeys, type Person } from "./people";
 import type { PersonTag } from "./week";
 import { busyToItems, type BusyRow } from "./busy";
 
@@ -97,3 +97,9 @@ export async function loadBusy(supabase: SupabaseClient, fv: FamilyView, from: s
 
 /** Din egen ting i Jobb? (vises med JOBB-merke) */
 export const isMyWork = (r: PersonFields) => r.workspaces?.kind === "work";
+
+/** Hvem kjører og henter, med navn fra familien. */
+export function driveOf(r: { driver_profile_id?: string | null; pickup_profile_id?: string | null }, fv: FamilyView): string | null {
+  const name = (id?: string | null) => (id ? (fv.people.find((p) => p.key === id)?.name ?? null) : null);
+  return driveText(name(r.driver_profile_id), name(r.pickup_profile_id));
+}

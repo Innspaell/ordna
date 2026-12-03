@@ -52,6 +52,14 @@ export function togglePerson(sel: string[], key: string, all: string[]): string[
 /** Fargen til tingen: første person på den, ellers reserven. */
 export const tagColor = (tags: { color: string }[] | undefined, fallback: string) => tags?.[0]?.color ?? fallback;
 
+/** «Erlend kjører · Marthe henter» (valgfritt på avtaler). */
+export function driveText(driver: string | null | undefined, pickup: string | null | undefined): string | null {
+  if (driver && pickup) return driver === pickup ? `${driver} kjører og henter` : `${driver} kjører · ${pickup} henter`;
+  if (driver) return `${driver} kjører`;
+  if (pickup) return `${pickup} henter`;
+  return null;
+}
+
 /** Ting i Jobb vises bare når jobb er slått på for deg. */
 export const showsWork = (workspaceKind: string | null | undefined, workEnabled: boolean) => workspaceKind !== "work" || workEnabled;
 

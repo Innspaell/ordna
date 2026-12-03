@@ -68,6 +68,7 @@ export function WeekDays({ view }: { view: View }) {
                   <EntryBadge e={e} />
                   <EntryTitle e={e} workTag={false} className={`min-w-0 flex-1 text-sm font-semibold break-words ${e.busy ? "text-muted" : ""}`} />
                   {e.work && <WorkTag />}
+                  {e.drive && <span className="shrink-0 text-[13px]" title={e.drive} aria-label={e.drive}>🚗</span>}
                   {e.tone === "appt" ? (
                     <span className="shrink-0 text-[13px] text-muted tabular-nums">{e.short}</span>
                   ) : (

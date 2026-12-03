@@ -84,8 +84,11 @@ export type AppointmentInput = {
   location?: string | null;
   notes?: string | null;
   remind_minutes?: number | null;
+  driver_profile_id?: string | null;
+  pickup_profile_id?: string | null;
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function appointmentPatch(input: AppointmentInput): PatchResult {
@@ -113,6 +116,12 @@ export function appointmentPatch(input: AppointmentInput): PatchResult {
   if (input.remind_minutes !== undefined) {
     if (!isReminderChoice("appointment", input.remind_minutes)) return { ok: false, message: "Ukjent påminnelse." };
     patch.remind_minutes = input.remind_minutes;
+  }
+  for (const k of ["driver_profile_id", "pickup_profile_id"] as const) {
+    const v = input[k];
+    if (v === undefined) continue;
+    if (v !== null && !UUID_RE.test(v)) return { ok: false, message: "Ukjent person." };
+    patch[k] = v;
   }
   return { ok: true, patch };
 }

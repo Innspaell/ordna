@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PERSON_COLORS, SHARED, defaultSelection, isShown, isMyFocus, parseSelection, personColor, personKeys, serializeSelection, showsWork, tagColor, togglePerson } from "./people";
+import { PERSON_COLORS, SHARED, defaultSelection, isShown, isMyFocus, parseSelection, personColor, personKeys, serializeSelection, showsWork, tagColor, togglePerson, driveText } from "./people";
 
 const me = "p-me";
 
@@ -87,5 +87,14 @@ describe("showsWork", () => {
     expect(showsWork("private", false)).toBe(true);
     expect(showsWork("family", false)).toBe(true);
     expect(showsWork(null, false)).toBe(true);
+  });
+});
+
+describe("driveText", () => {
+  it("hvem kjører og henter, samme person to ganger, eller ingenting", () => {
+    expect(driveText("Erlend", "Marthe")).toBe("Erlend kjører · Marthe henter");
+    expect(driveText("Erlend", "Erlend")).toBe("Erlend kjører og henter");
+    expect(driveText(null, "Marthe")).toBe("Marthe henter");
+    expect(driveText(null, null)).toBeNull();
   });
 });

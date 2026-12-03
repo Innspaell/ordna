@@ -28,7 +28,7 @@ export function DayList({ day }: { day: WeekDay }) {
             </span>
             <div className="min-w-0 flex-1">
               <EntryTitle e={e} className="block text-[15px] break-words" />
-              {(e.place || e.projectName || e.personName) && <div className="text-xs text-muted">{[e.place, e.personName, e.projectName].filter(Boolean).join(" · ")}</div>}
+              {(e.place || e.drive || e.projectName || e.personName) && <div className="text-xs text-muted">{[e.place, e.drive, e.personName, e.projectName].filter(Boolean).join(" · ")}</div>}
             </div>
             <EntryBadge e={e} />
             <span className="rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap text-white" style={{ background: TONE[e.tone] }}>

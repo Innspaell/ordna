@@ -909,5 +909,18 @@ await test("middagsplan: én middag per dag, kan bruke en oppskrift fra samme fa
   await fails(as(child.uid, "update meals set created_by_profile_id = $1 where date = '2026-12-11'", [marthe.pid]), /skaper kan ikke endres/);
 });
 
+// ── Hvem kjører og henter (valgfritt) ────────────────────────────
+await test("kjører og henter: valgfritt, må være med der avtalen ligger, og får påminnelsen", async () => {
+  const kamp = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes) values ($1, 'appointment', 'Bortekamp', '2027-02-06T10:00:00Z', 60) returning id, driver_profile_id", [fam]))[0];
+  eq(kamp.driver_profile_id, null, "valgfritt");
+  await as(marthe.uid, "insert into item_people (item_id, profile_id) values ($1, $2)", [kamp.id, child.pid]);
+  await as(marthe.uid, "update items set driver_profile_id = $1, pickup_profile_id = $2 where id = $3", [famOwner.pid, marthe.pid, kamp.id]);
+  await fails(as(marthe.uid, "update items set driver_profile_id = $1 where id = $2", [B.pid, kamp.id]), /må være med/);
+  const priv = await wsOf(marthe.pid, "private");
+  await fails(as(marthe.uid, "insert into items (workspace_id, kind, title, due_date, driver_profile_id) values ($1, 'task', 'x', '2027-02-06', $2)", [priv, marthe.pid]), /Bare avtaler/);
+  const to = (await asService("select profile_id from claim_due_reminders('2027-02-06T09:05:00Z') where item_id = $1", [kamp.id])).map((r) => r.profile_id).sort();
+  eq(to, [child.pid, famOwner.pid, marthe.pid].sort());
+});
+
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);
 process.exit(failures.length ? 1 : 0);

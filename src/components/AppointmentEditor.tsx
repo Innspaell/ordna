@@ -24,9 +24,12 @@ export type AppointmentData = {
   placeId: string;
   cancelled: boolean;
   remind_minutes: number | null;
+  /** Hvem kjører og henter (valgfritt, profil-id eller tomt) */
+  driver: string;
+  pickup: string;
 };
 
-export function AppointmentEditor({ appt, projects, who, backHref, series, today }: { appt: AppointmentData; projects: ProjectOption[]; who: { options: PersonTag[]; selected: string[] }; backHref: string; series: SeriesInfo | null; today: string }) {
+export function AppointmentEditor({ appt, projects, who, backHref, series, today }: { appt: AppointmentData; projects: ProjectOption[]; who: { options: PersonTag[]; selected: string[]; adults?: string[] }; backHref: string; series: SeriesInfo | null; today: string }) {
   const [scope, setScope] = useState<Scope>("one");
   const all = scope === "future" && series ? " (denne og fremover)" : "";
   const router = useRouter();
@@ -34,9 +37,11 @@ export function AppointmentEditor({ appt, projects, who, backHref, series, today
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showDrive, setShowDrive] = useState(!!(appt.driver || appt.pickup));
+  const drivers = who.options.filter((o) => (who.adults ?? []).includes(o.key));
   const set = <K extends keyof AppointmentData>(k: K, v: AppointmentData[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const dirty = (["title", "date", "start", "end", "all_day", "location", "notes", "remind_minutes"] as const).some((k) => form[k] !== appt[k]);
+  const dirty = (["title", "date", "start", "end", "all_day", "location", "notes", "remind_minutes", "driver", "pickup"] as const).some((k) => form[k] !== appt[k]);
   const endBeforeStart = !form.all_day && form.end !== "" && form.start !== "" && form.end <= form.start;
 
   function save(e: React.FormEvent) {
@@ -52,6 +57,8 @@ export function AppointmentEditor({ appt, projects, who, backHref, series, today
         location: form.location,
         notes: form.notes,
         remind_minutes: form.remind_minutes,
+        driver_profile_id: form.driver || null,
+        pickup_profile_id: form.pickup || null,
       }, series ? scope : "one");
       if (res.ok) {
         setMsg({ ok: true, text: `Lagret${all}` });
@@ -106,6 +113,27 @@ export function AppointmentEditor({ appt, projects, who, backHref, series, today
           <label className="label" htmlFor="a-loc">Sted</label>
           <PlaceInput id="a-loc" value={form.location} onChange={(v) => set("location", v)} />
         </div>
+
+        {drivers.length > 0 &&
+          (showDrive ? (
+            <div className="grid grid-cols-2 gap-3">
+              {(["driver", "pickup"] as const).map((k) => (
+                <div key={k}>
+                  <label className="label" htmlFor={`a-${k}`}>{k === "driver" ? "Kjører" : "Henter"}</label>
+                  <select id={`a-${k}`} className="input" value={form[k]} onChange={(ev) => set(k, ev.target.value)}>
+                    <option value="">Ingen</option>
+                    {drivers.map((d) => (
+                      <option key={d.key} value={d.key}>{d.name}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <button type="button" className="text-sm font-semibold text-brand" onClick={() => setShowDrive(true)}>
+              + Hvem kjører og henter?
+            </button>
+          ))}
 
         <div>
           <label className="label" htmlFor="a-remind">Påminnelse</label>

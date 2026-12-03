@@ -3,10 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { osloDayRange } from "./today";
 import { addDays, buildRange, type WeekItem } from "./week";
 import { loadMeals } from "./meals-load";
-import { isMyWork, joinNames, loadBusy, PERSON_COLS, personOf, visible, type FamilyView, type PersonFields } from "./family-view";
+import { driveOf, isMyWork, joinNames, loadBusy, PERSON_COLS, personOf, visible, type FamilyView, type PersonFields } from "./family-view";
 
-const COLS = `id, kind, title, status, due_date, focus_date, starts_at, ends_at, all_day, project_id, series_id, location, projects(name), ${PERSON_COLS}`;
-type Row = Omit<WeekItem, "project_name" | "person_name"> & PersonFields & { projects: { name: string } | null };
+const COLS = `id, kind, title, status, due_date, focus_date, starts_at, ends_at, all_day, project_id, series_id, location, driver_profile_id, pickup_profile_id, projects(name), ${PERSON_COLS}`;
+type Row = Omit<WeekItem, "project_name" | "person_name"> & PersonFields & { projects: { name: string } | null; driver_profile_id: string | null; pickup_profile_id: string | null };
 
 /** Alt i kalenderen for et tidsrom: avtaler, frister, fokus, forfalt (når i dag er med) og andres opptatt-tid. */
 export async function loadCalendarRange(supabase: SupabaseClient, fv: FamilyView, start: string, length: number, today: string) {
@@ -33,7 +33,7 @@ export async function loadCalendarRange(supabase: SupabaseClient, fv: FamilyView
         .filter((r) => visible(r, fv))
         .map((r) => {
           const { keys, tags } = personOf(r, fv);
-          return [r.id, { ...r, project_name: r.projects?.name ?? null, person_name: joinNames(tags), person_keys: keys, person_tags: tags, is_work: isMyWork(r) }];
+          return [r.id, { ...r, project_name: r.projects?.name ?? null, person_name: joinNames(tags), person_keys: keys, person_tags: tags, is_work: isMyWork(r), drive: driveOf(r, fv) }];
         }),
     ).values(),
     ...busy,

@@ -6,17 +6,17 @@ import { osloToday } from "@/lib/quick-add/parse";
 import { buildToday, osloDayRange, type DayItem } from "@/lib/today";
 import { TodayView } from "@/components/TodayView";
 import { PersonFilter } from "@/components/PersonFilter";
-import { isMyWork, joinNames, loadBusy, loadFamilyView, myFocus, PERSON_COLS, personOf, visible, type FamilyView, type PersonFields } from "@/lib/family-view";
+import { driveOf, isMyWork, joinNames, loadBusy, loadFamilyView, myFocus, PERSON_COLS, personOf, visible, type FamilyView, type PersonFields } from "@/lib/family-view";
 import { BoardPreview } from "@/components/Board";
 import { loadBoard } from "@/lib/board-load";
 
 const longDate = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", weekday: "long", day: "numeric", month: "long" });
-const COLS = `id, kind, title, status, due_date, focus_date, starts_at, ends_at, all_day, project_id, series_id, location, projects(name), ${PERSON_COLS}`;
+const COLS = `id, kind, title, status, due_date, focus_date, starts_at, ends_at, all_day, project_id, series_id, location, driver_profile_id, pickup_profile_id, projects(name), ${PERSON_COLS}`;
 
-type Row = Omit<DayItem, "project" | "projectId" | "person"> & PersonFields & { project_id: string | null; series_id: string | null; projects: { name: string } | null };
+type Row = Omit<DayItem, "project" | "projectId" | "person"> & PersonFields & { project_id: string | null; series_id: string | null; projects: { name: string } | null; driver_profile_id: string | null; pickup_profile_id: string | null };
 const toItem = (r: Row, fv: FamilyView): DayItem => {
   const { tags } = personOf(r, fv);
-  return { ...r, project: r.projects?.name ?? null, projectId: r.project_id, person: joinNames(tags), personTags: tags, repeats: !!r.series_id, work: isMyWork(r) };
+  return { ...r, project: r.projects?.name ?? null, projectId: r.project_id, person: joinNames(tags), personTags: tags, repeats: !!r.series_id, work: isMyWork(r), drive: driveOf(r, fv) };
 };
 
 export default async function Home() {
