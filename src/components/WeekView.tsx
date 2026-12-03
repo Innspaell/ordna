@@ -62,7 +62,7 @@ export function WeekDays({ view }: { view: View }) {
               <span className={`text-xl font-bold ${d.isToday ? "text-brand" : ""}`}>{d.num}</span>
             </Link>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              {d.entries.length === 0 && <span className="py-1.5 text-sm text-muted">Ledig</span>}
+              {d.entries.length === 0 && !d.meal && <span className="py-1.5 text-sm text-muted">Ledig</span>}
               {d.entries.map((e) => (
                 <EntryLink key={`${e.id}-${e.tone}`} e={e} className="flex min-h-[30px] items-center gap-2 rounded-lg border-l-[3px] px-2 py-1" style={entryStyle(e)}>
                   <EntryBadge e={e} />
@@ -77,6 +77,7 @@ export function WeekDays({ view }: { view: View }) {
                   )}
                 </EntryLink>
               ))}
+              {d.meal && <MealLine title={d.meal} date={d.date} />}
             </div>
           </div>
         ))}
@@ -91,6 +92,15 @@ function entryStyle(e: WeekEntry): React.CSSProperties {
   if (e.tone !== "appt") return { borderColor: TONE[e.tone], background: "#fff", boxShadow: "inset 0 0 0 1px #e3e7ec" };
   const c = apptColor(e);
   return e.work ? { borderColor: c, background: "#fff", boxShadow: "inset 0 0 0 1px #e3e7ec" } : { borderColor: c, background: `${c}14` };
+}
+
+/** Middagen den dagen, liten linje nederst. */
+export function MealLine({ title, date }: { title: string; date: string }) {
+  return (
+    <Link href={`/middag?uke=${date}`} className="flex items-center gap-1.5 px-1 py-0.5 text-[13px] text-muted">
+      <span aria-hidden>🍽</span> {title}
+    </Link>
+  );
 }
 
 /** Forklaring under kalenderen når andres opptatt-tid vises. */

@@ -32,7 +32,7 @@ export default async function Home() {
   // Trygt å kalle hver gang: lager oppsettet bare første gang
   const { data: profileId } = await supabase.rpc("ensure_my_setup");
   const fv = await loadFamilyView(supabase);
-  const [profile, appts, dueTasks, focusTasks, inbox, pick, busyToday, board] = await Promise.all([
+  const [profile, appts, dueTasks, focusTasks, inbox, pick, busyToday, board, dinner] = await Promise.all([
     supabase.from("profiles").select("display_name, managed_by_profile_id").eq("id", profileId).single(),
     // Også avtaler som startet før i dag og fortsatt varer
     supabase.from("items").select(COLS).eq("kind", "appointment").lt("starts_at", to).or(`starts_at.gte.${from},ends_at.gt.${from}`),
@@ -42,6 +42,7 @@ export default async function Home() {
     supabase.from("items").select("id", { count: "exact", head: true }).eq("kind", "task").eq("is_pickable", true).not("status", "in", "(done,cancelled)"),
     loadBusy(supabase, fv, from, to),
     loadBoard(supabase, today, 4, ["message", "image"]),
+    supabase.from("meals").select("title").eq("date", today).maybeSingle(),
   ]);
 
   // Fokus er alltid ditt eget; resten følger personvelgeren
@@ -77,7 +78,7 @@ export default async function Home() {
       <div className="space-y-4 md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-6 md:space-y-0">
         <div className="space-y-4">
           {fv.enabled && <PersonFilter people={fv.people} selection={fv.selection} />}
-          <TodayView view={fv.workEnabled ? view : { ...view, focus: [] }} today={today} />
+          <TodayView view={fv.workEnabled ? view : { ...view, focus: [] }} today={today} dinner={fv.enabled ? ((dinner.data?.title as string | undefined) ?? "") : null} />
           {new Date(`${today}T00:00:00Z`).getUTCDay() === 0 && (
             <Link href="/uka" className="flex items-center justify-between rounded-[10px] border border-brand/30 bg-brand-soft px-3 py-3">
               <span className="font-semibold text-[#1f4f43]">Uka som kommer</span>

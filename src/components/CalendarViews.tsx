@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { WeekDay } from "@/lib/week";
 import { calendarHref, inMonth } from "@/lib/calendar";
-import { apptColor, BusyLegend, BUSY_STYLE, EntryBadge, EntryLink, EntryTitle, LABEL, TONE } from "./WeekView";
+import { apptColor, BusyLegend, MealLine, BUSY_STYLE, EntryBadge, EntryLink, EntryTitle, LABEL, TONE } from "./WeekView";
 
 /** Dag: alt på én dag, avtaler først etter tid. Samme kort på mobil og PC. */
 export function DayList({ day }: { day: WeekDay }) {
-  if (!day.entries.length) {
+  if (!day.entries.length && !day.meal) {
     return (
       <div className="card py-8 text-center">
         <p className="font-medium">Ingenting denne dagen</p>
@@ -38,6 +38,7 @@ export function DayList({ day }: { day: WeekDay }) {
         </li>
       ))}
     </ul>
+    {day.meal && <MealLine title={day.meal} date={day.date} />}
     {day.entries.some((e) => e.busy) && <BusyLegend />}
     </div>
   );

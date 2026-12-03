@@ -13,6 +13,7 @@ export const NAV: NavItem[] = [
   { href: "/handleliste", label: "Handleliste", icon: "cart", mobile: true },
   { href: "/innboks", label: "Innboks", icon: "inbox", mobile: true },
   { href: "/tavle", label: "Tavla", icon: "board", mobile: false },
+  { href: "/middag", label: "Middag", icon: "meal", mobile: false },
   { href: "/familie", label: "Familie", icon: "family", mobile: false },
 ];
 

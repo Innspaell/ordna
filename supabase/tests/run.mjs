@@ -114,7 +114,7 @@ console.log("\nOrdna – datamodell\n");
 
 await test("migrasjonene kjører rent fra tom database", async () => {
   const tables = (await sql("select tablename from pg_tables where schemaname = 'public' order by 1")).map((r) => r.tablename);
-  eq(tables, ["app_secrets", "board_posts", "calendar_feeds", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "push_subscriptions", "usage_events", "workspaces"]);
+  eq(tables, ["app_secrets", "board_posts", "calendar_feeds", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "meals", "memberships", "organizations", "profiles", "projects", "push_subscriptions", "recipes", "usage_events", "workspaces"]);
 });
 
 await test("RLS er slått på for alle tabeller", async () => {
@@ -885,6 +885,28 @@ await test("kalenderlenke: egne og familiens avtaler med navn, andres jobb/priva
   eq([k?.busy, k?.who], [null, "Ida"]);
   eq(rows.some((r) => r.title === "Hemmelig avtale" || r.location === "Oslo"), false, "ingen tittel eller sted fra andres private");
   eq(rows.some((r) => r.busy === "private" && r.who === "Marthe"), true, "Marthe som opptatt");
+});
+
+// ── Middagsplan og oppskrifter ───────────────────────────────────
+let taco;
+await test("oppskrifter: hele familien ser og kan legge til; utenforstående og anon ingenting", async () => {
+  taco = (await as(marthe.uid, "insert into recipes (workspace_id, title, ingredients, servings) values ($1, 'Taco', $2, 4) returning id", [fam, ["400 g kjøttdeig", "Tacolefser"]]))[0].id;
+  eq((await as(child.uid, "select title, ingredients from recipes"))[0].ingredients, ["400 g kjøttdeig", "Tacolefser"]);
+  eq((await as(B.uid, "select 1 from recipes")).length, 0);
+  await fails(asAnon("select * from recipes"), /permission denied/);
+  await fails(as(marthe.uid, "insert into recipes (workspace_id, title) values ($1, 'x')", [await wsOf(marthe.pid, "private")]), /Middag og oppskrifter hører til Familie/);
+  await fails(as(marthe.uid, "insert into recipes (workspace_id, title) values ($1, '  ')", [fam]), /check constraint/);
+});
+
+await test("middagsplan: én middag per dag, kan bruke en oppskrift fra samme familie", async () => {
+  await as(child.uid, "insert into meals (workspace_id, date, title, recipe_id) values ($1, '2026-12-11', 'Taco', $2)", [fam, taco]);
+  await fails(as(marthe.uid, "insert into meals (workspace_id, date, title) values ($1, '2026-12-11', 'Pizza')", [fam]), /duplicate key|unique/);
+  eq((await as(marthe.uid, "update meals set title = 'Pizza', recipe_id = null where date = '2026-12-11' returning title"))[0].title, "Pizza");
+  eq((await as(B.uid, "select 1 from meals")).length, 0);
+  const bFam = (await as(B.uid, "select create_family_workspace() as id"))[0].id;
+  const bRecipe = (await as(B.uid, "insert into recipes (workspace_id, title) values ($1, 'Annen') returning id", [bFam]))[0].id;
+  await fails(as(marthe.uid, "update meals set recipe_id = $1 where date = '2026-12-11'", [bRecipe]), /Oppskriften hører til en annen familie|foreign key|row-level/);
+  await fails(as(child.uid, "update meals set created_by_profile_id = $1 where date = '2026-12-11'", [marthe.pid]), /skaper kan ikke endres/);
 });
 
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);

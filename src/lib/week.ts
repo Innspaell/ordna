@@ -57,7 +57,7 @@ export type WeekEntry = {
   sortKey: string;
 };
 
-export type WeekDay = { date: string; wd: string; num: number; isToday: boolean; entries: WeekEntry[] };
+export type WeekDay = { date: string; wd: string; num: number; isToday: boolean; entries: WeekEntry[]; meal?: string | null };
 export type WeekRow = { id: string | null; name: string; color: string; cells: WeekEntry[][] };
 export type WeekView = { start: string; week: number; days: WeekDay[]; rows: WeekRow[] };
 

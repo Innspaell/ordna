@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { osloDayRange } from "./today";
 import { addDays, buildRange, type WeekItem } from "./week";
+import { loadMeals } from "./meals-load";
 import { isMyWork, joinNames, loadBusy, PERSON_COLS, personOf, visible, type FamilyView, type PersonFields } from "./family-view";
 
 const COLS = `id, kind, title, status, due_date, focus_date, starts_at, ends_at, all_day, project_id, series_id, location, projects(name), ${PERSON_COLS}`;
@@ -13,7 +14,7 @@ export async function loadCalendarRange(supabase: SupabaseClient, fv: FamilyView
   const from = osloDayRange(start).from;
   const to = osloDayRange(end).to;
   const todayInRange = today >= start && today <= end;
-  const [appts, due, focus, overdue, busy] = await Promise.all([
+  const [appts, due, focus, overdue, busy, meals] = await Promise.all([
     // Også avtaler som startet før og fortsatt varer
     supabase.from("items").select(COLS).eq("kind", "appointment").lt("starts_at", to).or(`starts_at.gte.${from},ends_at.gt.${from}`),
     supabase.from("items").select(COLS).eq("kind", "task").gte("due_date", start).lte("due_date", end).not("status", "in", "(done,cancelled)"),
@@ -23,6 +24,7 @@ export async function loadCalendarRange(supabase: SupabaseClient, fv: FamilyView
       : Promise.resolve({ data: [] as unknown[] }),
     // Andres jobb og private avtaler: bare tidspunkt
     loadBusy(supabase, fv, from, to),
+    loadMeals(supabase, start, end),
   ]);
   const rows = [...(appts.data ?? []), ...(due.data ?? []), ...(focus.data ?? []), ...(overdue.data ?? [])] as unknown as Row[];
   const items: WeekItem[] = [
@@ -36,5 +38,6 @@ export async function loadCalendarRange(supabase: SupabaseClient, fv: FamilyView
     ).values(),
     ...busy,
   ];
-  return { ...buildRange(items, start, length, today), todayInRange };
+  const range = buildRange(items, start, length, today);
+  return { ...range, days: range.days.map((d) => ({ ...d, meal: meals.get(d.date)?.title ?? null })), todayInRange };
 }

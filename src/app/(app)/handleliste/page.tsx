@@ -101,7 +101,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
 
   return (
     <main className="page max-w-xl space-y-4 md:max-w-2xl">
-      <h1 className="h1 md:text-3xl">{list.name}</h1>
+      <header className="flex items-center justify-between">
+        <h1 className="h1 md:text-3xl">{list.name}</h1>
+        <Link href="/middag" className="text-sm font-semibold text-brand">Middagsplan ›</Link>
+      </header>
       {tabs}
       <ShoppingList projectId={list.id} rows={rows} recent={recent} />
     </main>

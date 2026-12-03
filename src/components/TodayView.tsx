@@ -19,7 +19,8 @@ const Badge = ({ i }: { i: DayItem }) => <PersonBadges tags={i.personTags} />;
 
 const time = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit" });
 
-export function TodayView({ view, today }: { view: View; today: string }) {
+/** dinner: middag i kveld ("" = ikke planlagt, null = ingen familie). */
+export function TodayView({ view, today, dinner = null }: { view: View; today: string; dinner?: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
@@ -116,6 +117,13 @@ export function TodayView({ view, today }: { view: View; today: string }) {
               <AppointmentRow key={a.id} a={a} />
             ))}
           </ul>
+        )}
+        {dinner !== null && (
+          <Link href="/middag" className="flex min-h-11 items-center gap-2.5 rounded-[10px] border border-line bg-white px-2.5 py-2 text-sm">
+            <span className="w-[84px] shrink-0 text-[13px] font-semibold text-muted">Middag</span>
+            <span className={`flex-1 ${dinner ? "font-semibold" : "text-muted"}`}>{dinner || "Hva blir det til middag?"}</span>
+            <span className="text-muted">›</span>
+          </Link>
         )}
       </section>
       {taskSection("Forfalt", view.overdue, "bad")}

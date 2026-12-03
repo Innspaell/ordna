@@ -173,5 +173,11 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - calendar_feeds (profile_id, token; bare egen kan lese/slette). reset_calendar_feed() lager/bytter lenken. calendar_feed(token) (bare service role): egne og familiens avtaler med navn, andres jobb/private bare som opptatt (samme regel som family_busy), 30 dager bak og ett år frem.
   - GET /api/kalender/<token>.ics (offentlig, hemmelig lenke) med buildIcs i src/lib/ics.ts (5 tester: UTC, hele dagen i Oslo-dato, escaping, bretting på 75 byte, avlyst).
   - Kort «Ordna i iPhone-kalenderen» på /familie: Abonner (webcal://), Kopier, Ny lenke, Slå av.
+- Middagsplan (3.12), inspirert av Familio: migrasjon 20261203224215_middag kjørt i prod.
+  - recipes (title, ingredients text[], servings, instructions) og meals (én per dag per familie, title, recipe_id). Bare i Familie; alle medlemmer (også barn) kan endre.
+  - Regler i src/lib/meals.ts (8 tester): scaleIngredient (porsjoner, komma og brøk), ingredientLines, weekIngredients (uten doble), missingFromList (hopper over det som står på lista), mealSuggestions.
+  - /middag?uke=: ukeplan (MealWeek) med forslag fra oppskrifter og nylige middager, «Handle til uka» (avkrysning → handlelista). /middag/oppskrifter (søk), /middag/oppskrifter/[id|ny] (RecipeEditor: porsjoner, til handlelista, sett på middagsplanen).
+  - Middagen vises i kalenderen (WeekDay.meal, MealLine) og på forsiden («Middag»-rad under I dag). Lenke fra Handleliste. Middag i sidemenyen på PC.
+  - Familio-ideer ikke laget ennå: kategorier i handlelista, matlager, tilpassbar forside med kort, egen personvisning i kalenderen.
 - Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).
