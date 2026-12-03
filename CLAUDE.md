@@ -169,5 +169,9 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - /uka: søndag = neste uke, ellers denne. Antall, ledige dager, per person, innboks-hint, uka (WeekDays/WeekGrid). Kort «Uka som kommer» på forsiden på søndager.
   - Kalenderens innlasting er flyttet til loadCalendarRange (src/lib/calendar-load.ts), brukt av /kalender og /uka.
   - Bryter «Ukesoversikt søndag kl 18» under Varsler på /familie.
+- Ordna i iPhone-kalenderen (3.12): migrasjon 20261203223724_kalenderlenke kjørt i prod.
+  - calendar_feeds (profile_id, token; bare egen kan lese/slette). reset_calendar_feed() lager/bytter lenken. calendar_feed(token) (bare service role): egne og familiens avtaler med navn, andres jobb/private bare som opptatt (samme regel som family_busy), 30 dager bak og ett år frem.
+  - GET /api/kalender/<token>.ics (offentlig, hemmelig lenke) med buildIcs i src/lib/ics.ts (5 tester: UTC, hele dagen i Oslo-dato, escaping, bretting på 75 byte, avlyst).
+  - Kort «Ordna i iPhone-kalenderen» på /familie: Abonner (webcal://), Kopier, Ny lenke, Slå av.
 - Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

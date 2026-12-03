@@ -114,7 +114,7 @@ console.log("\nOrdna – datamodell\n");
 
 await test("migrasjonene kjører rent fra tom database", async () => {
   const tables = (await sql("select tablename from pg_tables where schemaname = 'public' order by 1")).map((r) => r.tablename);
-  eq(tables, ["app_secrets", "board_posts", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "push_subscriptions", "usage_events", "workspaces"]);
+  eq(tables, ["app_secrets", "board_posts", "calendar_feeds", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "push_subscriptions", "usage_events", "workspaces"]);
 });
 
 await test("RLS er slått på for alle tabeller", async () => {
@@ -858,6 +858,33 @@ await test("ukesoversikt: søndag fra kl 18 Oslo, bare til dem med varsler og uk
   await as(child.uid, "update profiles set weekly_summary = false where id = $1", [child.pid]);
   eq((await asService("select profile_id from claim_weekly_summaries('2027-01-17T17:05:00Z')")).some((r) => r.profile_id === child.pid), false, "slått av");
   await fails(as(child.uid, "update profiles set weekly_sent_on = null where id = $1", [child.pid]), /permission denied/);
+});
+
+// ── Ordna i iPhone-kalenderen (abonnement) ───────────────────────
+await test("kalenderlenke: lages og byttes av deg selv, ingen andre ser den", async () => {
+  const t1 = (await as(child.uid, "select reset_calendar_feed() as t"))[0].t;
+  eq(/^[0-9a-f]{64}$/.test(t1), true, "lang og tilfeldig");
+  eq((await as(child.uid, "select token from calendar_feeds"))[0].token, t1);
+  eq((await as(marthe.uid, "select 1 from calendar_feeds")).length, 0, "andre i familien ser den ikke");
+  await fails(as(child.uid, "insert into calendar_feeds (profile_id, token) values ($1, 'x')", [marthe.pid]), /permission denied|row-level security/);
+  const t2 = (await as(child.uid, "select reset_calendar_feed() as t"))[0].t;
+  eq(t1 === t2, false, "ny lenke erstatter den gamle");
+  eq((await asService("select count(*)::int as n from calendar_feed($1)", [t1]))[0].n, 0, "gammel lenke virker ikke");
+  await fails(asAnon("select * from calendar_feeds"), /permission denied/);
+  await fails(as(child.uid, "select * from calendar_feed($1)", [t2]), /permission denied/);
+});
+
+await test("kalenderlenke: egne og familiens avtaler med navn, andres jobb/private bare som opptatt", async () => {
+  const mPriv = await wsOf(marthe.pid, "private");
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, location, starts_at) values ($1, 'appointment', 'Hemmelig avtale', 'Oslo', now() + interval '3 days')", [mPriv]);
+  const kino = (await as(famOwner.uid, "insert into items (workspace_id, kind, title, starts_at) values ($1, 'appointment', 'Kino', now() + interval '4 days') returning id", [fam]))[0].id;
+  await as(famOwner.uid, "insert into item_people (item_id, profile_id) values ($1, $2)", [kino, child.pid]);
+  const token = (await as(child.uid, "select reset_calendar_feed() as t"))[0].t;
+  const rows = await asService("select title, location, busy, who from calendar_feed($1)", [token]);
+  const k = rows.find((r) => r.title === "Kino");
+  eq([k?.busy, k?.who], [null, "Ida"]);
+  eq(rows.some((r) => r.title === "Hemmelig avtale" || r.location === "Oslo"), false, "ingen tittel eller sted fra andres private");
+  eq(rows.some((r) => r.busy === "private" && r.who === "Marthe"), true, "Marthe som opptatt");
 });
 
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);

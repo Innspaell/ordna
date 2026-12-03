@@ -205,3 +205,20 @@ export async function setWeeklySummary(on: boolean): Promise<FamilyResult> {
   if (error) return { ok: false, message: "Kunne ikke lagre." };
   return { ok: true };
 }
+
+/** Lag eller bytt din hemmelige kalenderlenke (den gamle slutter å virke). */
+export async function resetCalendarFeed(): Promise<FamilyResult<string>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reset_calendar_feed");
+  if (error || !data) return { ok: false, message: "Kunne ikke lage lenken." };
+  return { ok: true, data: data as string };
+}
+
+/** Slå av kalenderlenken. */
+export async function removeCalendarFeed(): Promise<FamilyResult> {
+  const supabase = await createClient();
+  const { data: pid } = await supabase.rpc("current_profile_id");
+  const { error } = await supabase.from("calendar_feeds").delete().eq("profile_id", pid);
+  if (error) return { ok: false, message: "Kunne ikke slå av lenken." };
+  return { ok: true };
+}

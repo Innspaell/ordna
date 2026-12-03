@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { CreateFamily, FamilyAdmin, MyColor, type Member } from "@/components/FamilyAdmin";
 import { personColor } from "@/lib/people";
 import { PushSetup } from "@/components/PushSetup";
+import { CalendarFeed } from "@/components/CalendarFeed";
 
 export const metadata = { title: "Familie · Ordna" };
 
@@ -32,6 +33,7 @@ export default async function FamilyPage() {
   const myRole = members.find((m) => m.me)?.role;
   const { data: myProfile } = await supabase.from("profiles").select("weekly_summary").eq("id", me).maybeSingle();
   const weekly = myProfile?.weekly_summary !== false;
+  const { data: feed } = await supabase.from("calendar_feeds").select("token").maybeSingle();
   const canAdmin = myRole === "owner" || myRole === "admin";
 
   return (
@@ -42,6 +44,7 @@ export default async function FamilyPage() {
       </div>
       <FamilyAdmin members={members} canAdmin={canAdmin} />
       <PushSetup weekly={weekly} />
+      <CalendarFeed token={(feed?.token as string | undefined) ?? null} />
       {members.find((m) => m.me) && <MyColor color={members.find((m) => m.me)!.color} />}
       <p className="text-sm text-muted">
         Skriv <span className="font-medium text-ink">#familie</span> for å legge noe i Familie, og <span className="font-medium text-ink">@navn</span> for hvem det gjelder. For eksempel «Fotball tirsdag kl 17 @{members.find((m) => m.child)?.name ?? "navn"} #familie».

@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // /api/paminnelser kalles av databasen hvert 5. minutt og sjekker sin egen hemmelighet
-const PUBLIC = ["/login", "/auth", "/api/paminnelser"];
+const PUBLIC = ["/login", "/auth", "/api/paminnelser", "/api/kalender/"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
