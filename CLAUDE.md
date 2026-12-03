@@ -163,5 +163,11 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - pg_cron-jobben «ordna-paminnelser» kaller POST /api/paminnelser hvert 5. minutt med x-ordna-cron. /api/push: offentlig nøkkel, lagre/fjerne enhet, prøvevarsel. public/sw.js viser varsler og åpner riktig side.
   - Valg i src/lib/reminders.ts (avtale: Ingen/15/30 min/1 t/2 t/1 dag; oppgave: Ingen/På dagen kl 08/Dagen før kl 18). Nye avtaler med klokkeslett får 30 min (to-row). Serier kopierer valget.
   - PushSetup på /familie (iPhone: må ligge på Hjem-skjermen). Alt krever SUPABASE_SERVICE_ROLE_KEY i Vercel.
+- Ukesoversikt (3.12): migrasjon 20261203223426_ukesoversikt kjørt i prod (pg_net flyttet til skjemaet extensions).
+  - profiles.weekly_summary (alle kan slå av/på for seg selv), weekly_sent_on (bare serveren). claim_weekly_summaries(now) (bare service role): søndag fra kl 18 Oslo, én gang, bare med varsel-abonnement; antall avtaler/frister neste uke og innboks.
+  - /api/paminnelser sender også ukesoversikten (weeklyMessage i src/lib/weekly.ts, 2 tester). Varselet åpner /uka.
+  - /uka: søndag = neste uke, ellers denne. Antall, ledige dager, per person, innboks-hint, uka (WeekDays/WeekGrid). Kort «Uka som kommer» på forsiden på søndager.
+  - Kalenderens innlasting er flyttet til loadCalendarRange (src/lib/calendar-load.ts), brukt av /kalender og /uka.
+  - Bryter «Ukesoversikt søndag kl 18» under Varsler på /familie.
 - Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { osloToday } from "@/lib/quick-add/parse";
-import { osloDayRange } from "@/lib/today";
-import { addDays, buildPersonRows, buildRange, type WeekItem } from "@/lib/week";
-import { isMyWork, joinNames, loadBusy, loadFamilyView, PERSON_COLS, personOf, visible, type PersonFields } from "@/lib/family-view";
+import { buildPersonRows } from "@/lib/week";
+import { loadFamilyView } from "@/lib/family-view";
+import { loadCalendarRange } from "@/lib/calendar-load";
 import { PersonFilter, RowsToggle } from "@/components/PersonFilter";
 import { calendarHref, calendarRange, calendarTitle, parseCalendarParams, shiftDate, VIEW_LABEL, type CalendarView } from "@/lib/calendar";
 import { WeekDays, WeekGrid } from "@/components/WeekView";
@@ -11,43 +11,15 @@ import { DayList, MonthGrid } from "@/components/CalendarViews";
 
 export const metadata = { title: "Kalender · Ordna" };
 
-const COLS = `id, kind, title, status, due_date, focus_date, starts_at, ends_at, all_day, project_id, series_id, location, projects(name), ${PERSON_COLS}`;
-type Row = Omit<WeekItem, "project_name" | "person_name"> & PersonFields & { projects: { name: string } | null };
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ vis?: string; dato?: string }> }) {
   const today = osloToday();
   const { view, date } = parseCalendarParams(await searchParams, today);
   const { start, length } = calendarRange(view, date);
-  const end = addDays(start, length - 1);
-  const from = osloDayRange(start).from;
-  const to = osloDayRange(end).to;
-  const todayInRange = today >= start && today <= end;
-
   const supabase = await createClient();
   const fv = await loadFamilyView(supabase);
-  const [appts, due, focus, overdue, busy] = await Promise.all([
-    supabase.from("items").select(COLS).eq("kind", "appointment").lt("starts_at", to).or(`starts_at.gte.${from},ends_at.gt.${from}`),
-    supabase.from("items").select(COLS).eq("kind", "task").gte("due_date", start).lte("due_date", end).not("status", "in", "(done,cancelled)"),
-    supabase.from("items").select(COLS).eq("kind", "task").gte("focus_date", start).lte("focus_date", end).not("status", "in", "(done,cancelled)"),
-    todayInRange
-      ? supabase.from("items").select(COLS).eq("kind", "task").lt("due_date", start).not("status", "in", "(done,cancelled)")
-      : Promise.resolve({ data: [] as unknown[] }),
-    // Andres jobb og private avtaler: bare tidspunkt
-    loadBusy(supabase, fv, from, to),
-  ]);
-  const rows = [...(appts.data ?? []), ...(due.data ?? []), ...(focus.data ?? []), ...(overdue.data ?? [])] as unknown as Row[];
-  const items: WeekItem[] = [
-    ...new Map(
-      rows
-        .filter((r) => visible(r, fv))
-        .map((r) => {
-          const { keys, tags } = personOf(r, fv);
-          return [r.id, { ...r, project_name: r.projects?.name ?? null, person_name: joinNames(tags), person_keys: keys, person_tags: tags, is_work: isMyWork(r) }];
-        }),
-    ).values(),
-    ...busy,
-  ];
-  const range = buildRange(items, start, length, today);
+  const range = await loadCalendarRange(supabase, fv, start, length, today);
+  const todayInRange = range.todayInRange;
   const byPerson = fv.enabled && fv.rows === "person";
   const gridView = byPerson ? { days: range.days, rows: buildPersonRows(range.days, fv.people.filter((p) => fv.selection.includes(p.key))) } : range;
   const { title, sub } = calendarTitle(view, date);

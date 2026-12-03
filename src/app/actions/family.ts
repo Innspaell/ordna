@@ -195,3 +195,13 @@ export async function setWorkEnabled(profileId: string, on: boolean): Promise<Fa
   refresh();
   return { ok: true };
 }
+
+/** Ukesoversikt som varsel på søndag kl 18: slå av eller på for deg selv. */
+export async function setWeeklySummary(on: boolean): Promise<FamilyResult> {
+  const supabase = await createClient();
+  const { data: pid } = await supabase.rpc("current_profile_id");
+  if (!pid) return { ok: false, message: "Du er ikke logget inn." };
+  const { error } = await supabase.from("profiles").update({ weekly_summary: on }).eq("id", pid);
+  if (error) return { ok: false, message: "Kunne ikke lagre." };
+  return { ok: true };
+}

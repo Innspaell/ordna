@@ -78,6 +78,12 @@ export default async function Home() {
         <div className="space-y-4">
           {fv.enabled && <PersonFilter people={fv.people} selection={fv.selection} />}
           <TodayView view={fv.workEnabled ? view : { ...view, focus: [] }} today={today} />
+          {new Date(`${today}T00:00:00Z`).getUTCDay() === 0 && (
+            <Link href="/uka" className="flex items-center justify-between rounded-[10px] border border-brand/30 bg-brand-soft px-3 py-3">
+              <span className="font-semibold text-[#1f4f43]">Uka som kommer</span>
+              <span className="text-sm text-[#1f4f43]">Se oversikten ›</span>
+            </Link>
+          )}
           {fv.workEnabled && !child && (
             <Link href="/plukk" className="flex items-center justify-between rounded-[10px] border border-line bg-white px-3 py-3 md:hidden">
               <span className="font-semibold">Min arbeidsdag</span>

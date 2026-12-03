@@ -30,6 +30,8 @@ export default async function FamilyPage() {
     .map((r) => ({ id: r.profiles.id, name: r.profiles.display_name, child: !!r.profiles.managed_by_profile_id, role: r.role, me: r.profiles.id === me, color: personColor(r.profiles), work: !!r.profiles.work_enabled }))
     .sort((a, b) => Number(a.child) - Number(b.child) || a.name.localeCompare(b.name, "nb"));
   const myRole = members.find((m) => m.me)?.role;
+  const { data: myProfile } = await supabase.from("profiles").select("weekly_summary").eq("id", me).maybeSingle();
+  const weekly = myProfile?.weekly_summary !== false;
   const canAdmin = myRole === "owner" || myRole === "admin";
 
   return (
@@ -39,7 +41,7 @@ export default async function FamilyPage() {
         <h1 className="h1 mt-1 md:text-3xl">{canAdmin ? "Administrer familie" : fam.name}</h1>
       </div>
       <FamilyAdmin members={members} canAdmin={canAdmin} />
-      <PushSetup />
+      <PushSetup weekly={weekly} />
       {members.find((m) => m.me) && <MyColor color={members.find((m) => m.me)!.color} />}
       <p className="text-sm text-muted">
         Skriv <span className="font-medium text-ink">#familie</span> for å legge noe i Familie, og <span className="font-medium text-ink">@navn</span> for hvem det gjelder. For eksempel «Fotball tirsdag kl 17 @{members.find((m) => m.child)?.name ?? "navn"} #familie».

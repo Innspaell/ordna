@@ -839,5 +839,26 @@ await test("gamle påminnelser (over 2 timer for sent) sendes ikke", async () =>
   eq((await asService("select item_id from claim_due_reminders('2026-12-20T12:00:00Z')")).filter((r) => r.item_id === gammel).length, 0);
 });
 
+// ── Ukesoversikt søndag ──────────────────────────────────────────
+await test("ukesoversikt: søndag fra kl 18 Oslo, bare til dem med varsler og ukesoversikt på, én gang per søndag", async () => {
+  await as(child.uid, "insert into push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/i1', 'k', 'a')");
+  const priv = await wsOf(marthe.pid, "private");
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at) values ($1, 'appointment', 'Lege', '2027-01-12T09:00:00Z')", [priv]);
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at) values ($1, 'appointment', 'Juletrefest', '2027-01-16T15:00:00Z')", [fam]);
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, due_date) values ($1, 'task', 'Kjøp gave', '2027-01-13')", [priv]);
+  await fails(as(marthe.uid, "select * from claim_weekly_summaries('2027-01-10T17:30:00Z')"), /permission denied/);
+  eq((await asService("select * from claim_weekly_summaries('2027-01-10T16:59:00Z')")).length, 0, "før kl 18");
+  eq((await asService("select * from claim_weekly_summaries('2027-01-09T18:00:00Z')")).length, 0, "lørdag");
+  const rows = await asService("select profile_id, appointments, tasks from claim_weekly_summaries('2027-01-10T17:05:00Z') order by profile_id");
+  const m = rows.find((r) => r.profile_id === marthe.pid);
+  const i = rows.find((r) => r.profile_id === child.pid);
+  eq([m?.appointments, m?.tasks], [2, 1], "Marthe: lege + juletrefest, gave");
+  eq(i?.appointments, 1, "Ingrid ser bare Familie");
+  eq((await asService("select * from claim_weekly_summaries('2027-01-10T19:00:00Z')")).length, 0, "bare én gang");
+  await as(child.uid, "update profiles set weekly_summary = false where id = $1", [child.pid]);
+  eq((await asService("select profile_id from claim_weekly_summaries('2027-01-17T17:05:00Z')")).some((r) => r.profile_id === child.pid), false, "slått av");
+  await fails(as(child.uid, "update profiles set weekly_sent_on = null where id = $1", [child.pid]), /permission denied/);
+});
+
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);
 process.exit(failures.length ? 1 : 0);

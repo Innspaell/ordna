@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { setWeeklySummary } from "@/app/actions/family";
 
 type State = "checking" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 
@@ -13,7 +14,8 @@ const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 
 /** Slå på varsler på denne enheten. På iPhone må Ordna først ligge på Hjem-skjermen. */
-export function PushSetup() {
+export function PushSetup({ weekly }: { weekly: boolean }) {
+  const [weeklyOn, setWeeklyOn] = useState(weekly);
   const [state, setState] = useState<State>("checking");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -104,6 +106,25 @@ export function PushSetup() {
           <button type="button" className="btn-ghost py-1.5" disabled={busy} onClick={test}>Send prøvevarsel</button>
           <button type="button" className="btn-ghost py-1.5" disabled={busy} onClick={turnOff}>Slå av</button>
         </div>
+      )}
+      {state === "on" && (
+        <label className="flex items-center gap-2 pt-1 text-sm">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-[#2f6f5e]"
+            checked={weeklyOn}
+            onChange={async (e) => {
+              const on = e.target.checked;
+              setWeeklyOn(on);
+              const r = await setWeeklySummary(on);
+              if (!r.ok) {
+                setWeeklyOn(!on);
+                setMsg(r.message);
+              }
+            }}
+          />
+          Ukesoversikt søndag kl 18
+        </label>
       )}
       {msg && <p className="text-sm text-muted">{msg}</p>}
     </section>

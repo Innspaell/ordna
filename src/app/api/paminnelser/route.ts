@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notificationFor, type DueReminder } from "@/lib/reminders";
 import { sendToProfiles } from "@/lib/push";
+import { weeklyMessage } from "@/lib/weekly";
 
 export const dynamic = "force-dynamic";
 
@@ -35,5 +36,12 @@ export async function POST(req: NextRequest) {
   for (const { row, people } of byItem.values()) {
     sent += (await sendToProfiles(admin, people, notificationFor(row, now))).sent;
   }
-  return NextResponse.json({ reminders: byItem.size, sent });
+
+  // Søndag fra kl 18: ukesoversikt til dem som har den på (databasen bestemmer når, og bare én gang)
+  const { data: weekly } = await admin.rpc("claim_weekly_summaries", { p_now: now.toISOString() });
+  type W = { profile_id: string; appointments: number; tasks: number; inbox: number };
+  for (const w of (weekly ?? []) as W[]) {
+    sent += (await sendToProfiles(admin, [w.profile_id], weeklyMessage(w))).sent;
+  }
+  return NextResponse.json({ reminders: byItem.size, weekly: (weekly ?? []).length, sent });
 }
