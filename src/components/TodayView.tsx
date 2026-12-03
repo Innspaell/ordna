@@ -125,28 +125,36 @@ export function TodayView({ view, today }: { view: View; today: string }) {
   );
 }
 
-const when = (a: DayAppointment) =>
-  a.all_day ? "Hele dagen" : a.starts_at ? `${time.format(new Date(a.starts_at))}${a.ends_at ? `–${time.format(new Date(a.ends_at))}` : ""}` : "";
+const t = (iso: string) => time.format(new Date(iso));
+const when = (a: DayAppointment) => {
+  if (a.all_day || a.span === "middle") return "Hele dagen";
+  if (a.span === "last") return `–${t(a.ends_at!)}`;
+  if (a.span === "first") return `${t(a.starts_at!)}–`;
+  return a.starts_at ? `${t(a.starts_at)}${a.ends_at ? `–${t(a.ends_at)}` : ""}` : "";
+};
 
 /** Én avtale som eget kort: tid til venstre, farge etter hvem det gjelder. */
 function AppointmentRow({ a }: { a: DayAppointment }) {
   if (a.busy) return <BusyRow a={a} />;
   const color = tagColor(a.personTags, APPOINTMENT_COLOR);
   const sub = [a.location, a.project].filter(Boolean).join(" · ");
-  // Din egen jobb: hvitt kort med JOBB-merke. Ellers: lys bakgrunn i personens farge.
-  const style = a.work
-    ? { background: "#fff", border: "1px solid #e3e7ec", borderLeft: `4px solid ${color}` }
-    : { background: `${color}12`, borderLeft: `4px solid ${color}` };
+  const done = a.past || a.status === "cancelled";
+  // Ferdig for i dag: hvit og grå kant. Din egen jobb: hvit med JOBB-merke. Ellers: lys bakgrunn i personens farge.
+  const style = done
+    ? { background: "#fff", border: "1px solid #e3e7ec", borderLeft: "4px solid #c9d0d8" }
+    : a.work
+      ? { background: "#fff", border: "1px solid #e3e7ec", borderLeft: `4px solid ${color}` }
+      : { background: `${color}12`, borderLeft: `4px solid ${color}` };
   return (
     <li>
       <Link
         href={`/avtale/${a.id}`}
-        className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 hover:brightness-[0.98] ${a.past || a.status === "cancelled" ? "opacity-50" : ""}`}
+        className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 hover:brightness-[0.98]"
         style={style}
       >
-        <span className="w-[84px] shrink-0 text-[13px] font-semibold tabular-nums" style={{ color: APPOINTMENT_COLOR }}>{when(a)}</span>
+        <span className="w-[84px] shrink-0 text-[13px] font-semibold tabular-nums" style={{ color: done ? "#5b6673" : APPOINTMENT_COLOR }}>{when(a)}</span>
         <div className="min-w-0 flex-1">
-          <div className={`flex items-center gap-1.5 text-sm font-semibold break-words ${a.status === "cancelled" ? "line-through" : ""}`}>
+          <div className={`flex items-center gap-1.5 text-sm font-semibold break-words ${done ? "text-muted" : ""} ${a.status === "cancelled" ? "line-through" : ""}`}>
             <span className="min-w-0">{a.title}</span>
             {a.repeats && <RepeatIcon className="shrink-0 text-muted" />}
             {a.status === "cancelled" && <span className="text-xs font-semibold text-bad no-underline">Avlyst</span>}
@@ -162,7 +170,11 @@ function AppointmentRow({ a }: { a: DayAppointment }) {
 /** Andres jobb eller private avtale: grå og stripete, bare «Jobb»/«Opptatt» og klokkeslett. */
 function BusyRow({ a }: { a: DayAppointment }) {
   return (
-    <li className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 ${a.past ? "opacity-50" : ""}`} style={{ background: BUSY_STYLE.background }}>
+    <li
+      className="flex items-center gap-2.5 rounded-[10px] px-2.5 py-2"
+      style={{ background: a.past ? "#fff" : BUSY_STYLE.background, border: a.past ? "1px solid #e3e7ec" : undefined }}
+      aria-label={`${a.person ?? ""}: ${a.title} ${when(a)}`}
+    >
       <span className="w-[84px] shrink-0 text-[13px] font-semibold tabular-nums text-muted">{when(a)}</span>
       <span className="flex-1 text-sm font-semibold text-muted">{a.title}</span>
       <Badge i={a} />

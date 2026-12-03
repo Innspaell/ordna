@@ -120,7 +120,7 @@ export function FamilyAdmin({ members, canAdmin }: { members: Member[]; canAdmin
                 <div className="font-semibold">
                   {m.name} {m.me && <span className="text-xs font-normal text-muted">(deg)</span>}
                 </div>
-                <div className="text-xs text-muted">{m.child ? "Barn · logger inn med kode" : m.role === "owner" ? "Voksen · administrerer" : "Voksen"}</div>
+                <div className="text-xs text-muted">{m.child ? "Barn · logger inn med kode" : m.role === "owner" || m.role === "admin" ? "Voksen · administrerer" : "Voksen"}</div>
               </div>
               {canAdmin && !m.child && (
                 <button
@@ -140,7 +140,7 @@ export function FamilyAdmin({ members, canAdmin }: { members: Member[]; canAdmin
               )}
               {canAdmin && m.child && (
                 <div className="flex flex-col items-end gap-0.5">
-                  <span className="text-xs text-[#98a2b3]">Barn: ingen jobb</span>
+                  <span className="text-xs text-muted">Barn: ingen jobb</span>
                   <button
                     type="button"
                     className="text-xs font-semibold text-brand"

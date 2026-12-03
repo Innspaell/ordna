@@ -195,3 +195,20 @@ describe("kort tid på én linje (mobil)", () => {
     ]);
   });
 });
+
+describe("avtaler over flere dager i uka", () => {
+  const start = "2026-11-16";
+  const today = "2026-11-16";
+  it("står på hver dag de dekker", () => {
+    const w = buildWeek([item({ kind: "appointment", title: "Hyttetur", starts_at: "2026-11-20T17:00:00Z", ends_at: "2026-11-22T14:00:00Z" })], start, today);
+    expect([4, 5, 6].map((d) => w.days[d].entries.map((e) => [e.title, e.top, e.short]))).toEqual([
+      [["Hyttetur", "18:00–", "18:00"]],
+      [["Hyttetur", "Hele dagen", "Hele dagen"]],
+      [["Hyttetur", "–15:00", "–15:00"]],
+    ]);
+  });
+  it("startet uka før: vises fra mandag", () => {
+    const w = buildWeek([item({ kind: "appointment", title: "Messe", starts_at: "2026-11-14T08:00:00Z", ends_at: "2026-11-16T15:00:00Z" })], start, today);
+    expect(w.days[0].entries.map((e) => e.top)).toEqual(["–16:00"]);
+  });
+});

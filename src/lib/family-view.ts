@@ -3,7 +3,7 @@
  */
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SELECTION_COOKIE, SHARED, SHARED_COLOR, isMyFocus, isShown, parseSelection, personColor, personKeys, type Person } from "./people";
+import { showsWork, SELECTION_COOKIE, SHARED, SHARED_COLOR, isMyFocus, isShown, parseSelection, personColor, personKeys, type Person } from "./people";
 import type { PersonTag } from "./week";
 import { busyToItems, type BusyRow } from "./busy";
 
@@ -83,7 +83,8 @@ export const joinNames = (tags: PersonTag[]) => {
   return n.length > 1 ? `${n.slice(0, -1).join(", ")} og ${n[n.length - 1]}` : (n[0] ?? null);
 };
 
-export const visible = (r: PersonFields, fv: FamilyView) => !fv.enabled || isShown(personOf(r, fv).keys, fv.selection);
+/** Vises: jobb bare når den er slått på, og ellers etter personvelgeren. */
+export const visible = (r: PersonFields, fv: FamilyView) => showsWork(r.workspaces?.kind, fv.workEnabled) && (!fv.enabled || isShown(personOf(r, fv).keys, fv.selection));
 export const myFocus = (r: PersonFields, fv: FamilyView) => !fv.enabled || isMyFocus({ keys: personOf(r, fv).keys, created_by_profile_id: r.created_by_profile_id }, fv.me);
 
 /** Andres jobb og private avtaler i tidsrommet, som avtaler med bare tidspunkt (følger personvelgeren). */

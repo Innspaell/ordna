@@ -34,13 +34,14 @@ export default async function Home() {
   const fv = await loadFamilyView(supabase);
   const [profile, appts, dueTasks, focusTasks, inbox, pick, busyToday, board] = await Promise.all([
     supabase.from("profiles").select("display_name, managed_by_profile_id").eq("id", profileId).single(),
-    supabase.from("items").select(COLS).eq("kind", "appointment").gte("starts_at", from).lt("starts_at", to),
+    // Også avtaler som startet før i dag og fortsatt varer
+    supabase.from("items").select(COLS).eq("kind", "appointment").lt("starts_at", to).or(`starts_at.gte.${from},ends_at.gt.${from}`),
     supabase.from("items").select(COLS).eq("kind", "task").lte("due_date", today).not("status", "in", "(done,cancelled)"),
     supabase.from("items").select(COLS).eq("kind", "task").eq("focus_date", today).not("status", "in", "(done,cancelled)"),
     supabase.from("items").select("id", { count: "exact", head: true }).eq("in_inbox", true).not("status", "in", "(done,cancelled)"),
     supabase.from("items").select("id", { count: "exact", head: true }).eq("kind", "task").eq("is_pickable", true).not("status", "in", "(done,cancelled)"),
     loadBusy(supabase, fv, from, to),
-    loadBoard(supabase, today, 4),
+    loadBoard(supabase, today, 4, ["message", "image"]),
   ]);
 
   // Fokus er alltid ditt eget; resten følger personvelgeren
@@ -66,7 +67,7 @@ export default async function Home() {
         <Link
           href="/familie"
           aria-label="Familie og innstillinger"
-          className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white md:hidden"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-bold text-white md:hidden"
           style={{ background: me?.color ?? "#2f6f5e" }}
         >
           {me?.initial ?? name.charAt(0).toUpperCase()}
@@ -77,6 +78,12 @@ export default async function Home() {
         <div className="space-y-4">
           {fv.enabled && <PersonFilter people={fv.people} selection={fv.selection} />}
           <TodayView view={fv.workEnabled ? view : { ...view, focus: [] }} today={today} />
+          {fv.workEnabled && !child && (
+            <Link href="/plukk" className="flex items-center justify-between rounded-[10px] border border-line bg-white px-3 py-3 md:hidden">
+              <span className="font-semibold">Min arbeidsdag</span>
+              <span className="text-sm text-muted">fokus og {pick.count ?? 0} på plukklisten ›</span>
+            </Link>
+          )}
           {board && <BoardPreview posts={board.posts} today={today} />}
         </div>
         <aside className="hidden space-y-3 md:block">

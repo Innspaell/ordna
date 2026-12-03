@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { createPost, deletePost } from "@/app/actions/board";
@@ -30,8 +30,8 @@ function Meta({ post, today }: { post: BoardPost; today: string }) {
 }
 
 /** Liten × øverst til høyre på en lapp. */
-const RemoveButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => void }) => (
-  <button type="button" aria-label="Fjern" title="Fjern" disabled={disabled} onClick={onClick} className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-black/5 hover:text-bad">
+const RemoveButton = ({ disabled, onClick, what }: { disabled: boolean; onClick: () => void; what: string }) => (
+  <button type="button" aria-label={`Fjern «${what.slice(0, 40)}»`} title="Fjern" disabled={disabled} onClick={onClick} className="absolute top-0 right-0 flex h-11 w-11 items-center justify-center rounded-full text-lg leading-none text-muted hover:text-bad">
     ×
   </button>
 );
@@ -82,8 +82,9 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ body: "", label: "", tagged: [] as string[], expires: null as string | null, file: null as File | null });
   // Beskjeder viser også bilder (som liten rad); Bilder viser dem store
-  const posts = board.posts.filter((p) => p.kind === tab || (tab === "message" && p.kind === "image"));
-  const info = board.posts.filter((p) => p.kind === "info");
+  const shown = board.posts.filter((p) => !hidden.has(p.id));
+  const posts = shown.filter((p) => p.kind === tab || (tab === "message" && p.kind === "image"));
+  const info = shown.filter((p) => p.kind === "info");
 
   const reset = () => setForm({ body: "", label: "", tagged: [], expires: null, file: null });
 
@@ -112,12 +113,60 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
     });
   }
 
-  const remove = (id: string) =>
+  // Fjerning venter i 10 sekunder, så den kan angres. Forlater du siden, fjernes den med en gang.
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const waiting = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  const commit = (id: string) =>
     start(async () => {
       const res = await deletePost(id);
       if (res.ok) router.refresh();
-      else setError(res.message);
+      else {
+        setError(res.message);
+        setHidden((h) => { const n = new Set(h); n.delete(id); return n; });
+      }
     });
+
+  const flush = () => {
+    const w = waiting.current;
+    if (!w) return;
+    clearTimeout(w.timer);
+    waiting.current = null;
+    commit(w.id);
+  };
+
+  const remove = (id: string) => {
+    flush();
+    setError(null);
+    setHidden((h) => new Set(h).add(id));
+    setUndoId(id);
+    waiting.current = {
+      id,
+      timer: setTimeout(() => {
+        waiting.current = null;
+        setUndoId(null);
+        commit(id);
+      }, 10_000),
+    };
+  };
+
+  const undo = () => {
+    const w = waiting.current;
+    if (!w) return;
+    clearTimeout(w.timer);
+    waiting.current = null;
+    setHidden((h) => { const n = new Set(h); n.delete(w.id); return n; });
+    setUndoId(null);
+  };
+
+  useEffect(() => () => {
+    const w = waiting.current;
+    if (w) {
+      clearTimeout(w.timer);
+      void deletePost(w.id);
+    }
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -129,6 +178,12 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
           </button>
         )}
       </header>
+      {undoId && (
+        <div role="status" className="fixed inset-x-4 bottom-24 z-30 mx-auto flex max-w-md items-center justify-between rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-lg md:bottom-8">
+          Lappen er fjernet
+          <button type="button" onClick={undo} className="font-semibold text-[#9fd8c4]">Angre</button>
+        </div>
+      )}
       <div className="flex gap-1 rounded-xl bg-[#e9edf1] p-1" role="tablist">
         {BOARD_TABS.map((t) => (
           <button key={t.kind} type="button" role="tab" aria-selected={tab === t.kind} onClick={() => { setTab(t.kind); setOpen(false); }} className={`flex-1 rounded-lg py-1.5 text-sm ${tab === t.kind ? "bg-white font-semibold text-brand shadow-sm" : "text-muted"}`}>
@@ -218,7 +273,7 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
                   <p className="text-[15px] break-words whitespace-pre-line">{p.body}</p>
                   <div>
                     <Meta post={p} today={today} />
-                    {(p.mine || board.canAdmin) && <RemoveButton disabled={pending} onClick={() => remove(p.id)} />}
+                    {(p.mine || board.canAdmin) && <RemoveButton what={p.body} disabled={pending} onClick={() => remove(p.id)} />}
                   </div>
                 </div>
               </li>
@@ -237,7 +292,7 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
                 <p className="text-[15px] break-words whitespace-pre-line">{p.body}</p>
                 <div>
                   <Meta post={p} today={today} />
-                  {(p.mine || board.canAdmin) && <RemoveButton disabled={pending} onClick={() => remove(p.id)} />}
+                  {(p.mine || board.canAdmin) && <RemoveButton what={p.body} disabled={pending} onClick={() => remove(p.id)} />}
                 </div>
               </li>
             ),

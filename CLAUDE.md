@@ -149,5 +149,12 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - Uke på mobil: én linje per ting, tid til høyre (short: «08:30», opptatt «09–15»), farge fra første person (tagColor), forklaring for opptatt (BusyLegend). Sted (location) vises på Dag.
   - Tavla: «+ Nytt» oppe, Beskjeder viser også bilder som liten rad og et utdrag av Fast info. postedLabel/expiryDay i board.ts.
   - /familie = «Administrer familie»: medlemmer med jobbryter, forklaring, + Voksen / + Barn, Din farge. Logg ut, Bruk og «Ordna på iPhone» ligger nederst her på mobil.
+- Rettelser etter gjennomgang (3.12, Sonnet):
+  - Jobb av: ting i Jobb skjules på I dag og i Kalender (showsWork i people.ts, brukt i visible). Innboksen viser dem fortsatt, så ingenting blir borte.
+  - Min arbeidsdag på mobil: kort under I dag når jobb er på. Tavla på forsiden henter bare beskjeder og bilder.
+  - Avtaler over flere dager står på hver dag (span first|middle|last i today.ts, én oppføring per dag i week.ts). family_busy viser fortsatt bare startdagen.
+  - Ferdige avtaler blir hvite med grå kant (ikke gjennomsiktige). Grå tekst er text-muted. Større trykkflater (× 44 px, merkelapp 44 px). Fjern på tavla kan angres i 10 s.
+  - Opptatt-rader har aria-label med navn og tid. Forklaringen for opptatt vises også på Dag.
+  - Marthe er admin i familien (bevisst): kan slå jobb av/på og lage barnekoder.
 - Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

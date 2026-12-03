@@ -26,7 +26,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const fv = await loadFamilyView(supabase);
   const [appts, due, focus, overdue, busy] = await Promise.all([
-    supabase.from("items").select(COLS).eq("kind", "appointment").gte("starts_at", from).lt("starts_at", to),
+    supabase.from("items").select(COLS).eq("kind", "appointment").lt("starts_at", to).or(`starts_at.gte.${from},ends_at.gt.${from}`),
     supabase.from("items").select(COLS).eq("kind", "task").gte("due_date", start).lte("due_date", end).not("status", "in", "(done,cancelled)"),
     supabase.from("items").select(COLS).eq("kind", "task").gte("focus_date", start).lte("focus_date", end).not("status", "in", "(done,cancelled)"),
     todayInRange

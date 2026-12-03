@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { WeekDay } from "@/lib/week";
 import { calendarHref, inMonth } from "@/lib/calendar";
-import { apptColor, BUSY_STYLE, EntryBadge, EntryLink, EntryTitle, LABEL, TONE } from "./WeekView";
+import { apptColor, BusyLegend, BUSY_STYLE, EntryBadge, EntryLink, EntryTitle, LABEL, TONE } from "./WeekView";
 
 /** Dag: alt på én dag, avtaler først etter tid. Samme kort på mobil og PC. */
 export function DayList({ day }: { day: WeekDay }) {
@@ -14,6 +14,7 @@ export function DayList({ day }: { day: WeekDay }) {
     );
   }
   return (
+    <div className="space-y-3">
     <ul className="space-y-2">
       {day.entries.map((e) => (
         <li key={`${e.id}-${e.tone}`}>
@@ -37,6 +38,8 @@ export function DayList({ day }: { day: WeekDay }) {
         </li>
       ))}
     </ul>
+    {day.entries.some((e) => e.busy) && <BusyLegend />}
+    </div>
   );
 }
 

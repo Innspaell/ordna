@@ -40,7 +40,7 @@ export const BUSY_STYLE: React.CSSProperties = {
 
 /** Lenke til tingen, eller en vanlig blokk når det er andres opptatt-tid (den kan ikke åpnes). */
 export function EntryLink({ e, className, style, children }: { e: WeekEntry; className: string; style?: React.CSSProperties; children: React.ReactNode }) {
-  if (e.busy) return <div className={className} style={{ ...style, ...BUSY_STYLE }}>{children}</div>;
+  if (e.busy) return <div className={className} style={{ ...style, ...BUSY_STYLE }} aria-label={`${e.personName ?? ""}: ${e.title} ${e.top}`}>{children}</div>;
   return <Link href={href(e)} className={className} style={style}>{children}</Link>;
 }
 
@@ -62,7 +62,7 @@ export function WeekDays({ view }: { view: View }) {
               <span className={`text-xl font-bold ${d.isToday ? "text-brand" : ""}`}>{d.num}</span>
             </Link>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              {d.entries.length === 0 && <span className="py-1.5 text-sm text-[#98a2b3]">Ledig</span>}
+              {d.entries.length === 0 && <span className="py-1.5 text-sm text-muted">Ledig</span>}
               {d.entries.map((e) => (
                 <EntryLink key={`${e.id}-${e.tone}`} e={e} className="flex min-h-[30px] items-center gap-2 rounded-lg border-l-[3px] px-2 py-1" style={entryStyle(e)}>
                   <EntryBadge e={e} />

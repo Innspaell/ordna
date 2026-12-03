@@ -109,3 +109,19 @@ describe("buildToday", () => {
     expect(buildToday([], TODAY).isEmpty).toBe(true);
   });
 });
+
+describe("avtaler over flere dager", () => {
+  it("hyttetur fra fredag kveld til søndag vises lørdag som hele dagen, med del", () => {
+    const tur = it_({ kind: "appointment", title: "Hyttetur", starts_at: "2026-11-20T17:00:00Z", ends_at: "2026-11-22T14:00:00Z" });
+    const lor = buildToday([tur], "2026-11-21", new Date("2026-11-21T10:00:00Z"));
+    expect(lor.appointments.map((a) => [a.title, a.span, a.past])).toEqual([["Hyttetur", "middle", false]]);
+    const son = buildToday([tur], "2026-11-22", new Date("2026-11-22T10:00:00Z"));
+    expect(son.appointments.map((a) => a.span)).toEqual(["last"]);
+    const fre = buildToday([tur], "2026-11-20", new Date("2026-11-20T10:00:00Z"));
+    expect(fre.appointments.map((a) => a.span)).toEqual(["first"]);
+  });
+  it("vanlig avtale har ingen del", () => {
+    const d = buildToday([it_({ kind: "appointment", title: "Møte", starts_at: "2026-11-21T09:00:00Z", ends_at: "2026-11-21T10:00:00Z" })], TODAY);
+    expect(d.appointments[0].span).toBeNull();
+  });
+});

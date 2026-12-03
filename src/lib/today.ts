@@ -30,7 +30,8 @@ export type DayItem = {
   location?: string | null;
 };
 
-export type DayAppointment = DayItem & { past: boolean };
+/** span: del av en avtale over flere dager (første, midtre eller siste dag), ellers null. */
+export type DayAppointment = DayItem & { past: boolean; span: "first" | "middle" | "last" | null };
 
 export type TodayView = {
   appointments: DayAppointment[];
@@ -57,10 +58,20 @@ export function buildToday(items: DayItem[], today: string, now: Date = new Date
   const { from, to } = osloDayRange(today);
   const nowIso = now.toISOString();
 
+  // Med avtaler som startet før i dag og fortsatt varer
+  const overlaps = (i: DayItem) => !!i.starts_at && i.starts_at < to && (i.starts_at >= from || (!!i.ends_at && i.ends_at > from));
+  const spanOf = (i: DayItem): DayAppointment["span"] => {
+    const before = i.starts_at! < from;
+    const after = !!i.ends_at && i.ends_at > to;
+    return before && after ? "middle" : before ? "last" : after ? "first" : null;
+  };
   const appointments = items
-    .filter((i) => i.kind === "appointment" && i.starts_at && i.starts_at >= from && i.starts_at < to)
-    .sort((a, b) => Number(b.all_day) - Number(a.all_day) || (a.starts_at ?? "").localeCompare(b.starts_at ?? ""))
-    .map((a) => ({ ...a, past: !a.all_day && (a.ends_at ?? a.starts_at ?? "") <= nowIso }));
+    .filter((i) => i.kind === "appointment" && overlaps(i))
+    .map((a) => {
+      const span = spanOf(a);
+      return { ...a, span, past: !a.all_day && span !== "middle" && span !== "first" && (a.ends_at ?? a.starts_at ?? "") <= nowIso };
+    })
+    .sort((a, b) => Number(b.all_day || b.span === "middle") - Number(a.all_day || a.span === "middle") || (a.span === "last" ? "" : (a.starts_at ?? "")).localeCompare(b.span === "last" ? "" : (b.starts_at ?? "")));
 
   const tasks = items.filter((i) => i.kind === "task" && open(i));
   const focus = tasks.filter((t) => t.focus_date === today);

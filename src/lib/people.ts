@@ -52,6 +52,9 @@ export function togglePerson(sel: string[], key: string, all: string[]): string[
 /** Fargen til tingen: første person på den, ellers reserven. */
 export const tagColor = (tags: { color: string }[] | undefined, fallback: string) => tags?.[0]?.color ?? fallback;
 
+/** Ting i Jobb vises bare når jobb er slått på for deg. */
+export const showsWork = (workspaceKind: string | null | undefined, workEnabled: boolean) => workspaceKind !== "work" || workEnabled;
+
 /** Vises når minst én av personene på tingen er valgt. */
 export const isShown = (keys: string[], sel: string[]) => keys.some((k) => sel.includes(k));
 

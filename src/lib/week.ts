@@ -109,10 +109,22 @@ export function buildRange(items: WeekItem[], start: string, length: number, tod
   for (const i of items) {
     if (i.kind === "appointment" && i.starts_at) {
       const s = osloParts(i.starts_at);
-      if (s.date < start || s.date > end) continue;
-      const top = i.all_day ? "Hele dagen" : i.ends_at ? `${s.time}–${osloParts(i.ends_at).time}` : s.time;
-      const short = i.all_day ? "Hele dagen" : i.busy ? compactRange(s.time, i.ends_at ? osloParts(i.ends_at).time : null) : s.time;
-      placed.push({ date: s.date, entry: { ...base(i), top, short, tone: "appt", sortKey: `0${i.all_day ? "00:00" : s.time}` } });
+      const e = i.ends_at && !i.all_day ? osloParts(i.ends_at) : null;
+      // Slutter ved midnatt: siste dag er dagen før
+      const lastDate = e ? (e.time === "00:00" ? addDays(e.date, -1) : e.date) : s.date;
+      if (lastDate < start || s.date > end) continue;
+      if (lastDate === s.date) {
+        const top = i.all_day ? "Hele dagen" : e ? `${s.time}–${e.time}` : s.time;
+        const short = i.all_day ? "Hele dagen" : i.busy ? compactRange(s.time, e?.time ?? null) : s.time;
+        placed.push({ date: s.date, entry: { ...base(i), top, short, tone: "appt", sortKey: `0${i.all_day ? "00:00" : s.time}` } });
+        continue;
+      }
+      // Over flere dager: én oppføring per dag i visningen
+      for (let d = s.date < start ? start : s.date; d <= lastDate && d <= end; d = addDays(d, 1)) {
+        const top = d === s.date ? `${s.time}–` : d === lastDate && e!.time !== "00:00" ? `–${e!.time}` : "Hele dagen";
+        const sortKey = d === s.date ? `0${s.time}` : top === "Hele dagen" ? "000:00" : "000:01";
+        placed.push({ date: d, entry: { ...base(i), top, short: d === s.date ? s.time : top, tone: "appt", sortKey } });
+      }
       continue;
     }
     if (i.kind !== "task" || !open(i)) continue;

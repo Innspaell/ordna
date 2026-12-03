@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PERSON_COLORS, SHARED, defaultSelection, isShown, isMyFocus, parseSelection, personColor, personKeys, serializeSelection, tagColor, togglePerson } from "./people";
+import { PERSON_COLORS, SHARED, defaultSelection, isShown, isMyFocus, parseSelection, personColor, personKeys, serializeSelection, showsWork, tagColor, togglePerson } from "./people";
 
 const me = "p-me";
 
@@ -77,5 +77,15 @@ describe("tagColor", () => {
     expect(tagColor([{ color: "#be185d" }, { color: "#7c3aed" }], "#1d5fbf")).toBe("#be185d");
     expect(tagColor([], "#1d5fbf")).toBe("#1d5fbf");
     expect(tagColor(undefined, "#1d5fbf")).toBe("#1d5fbf");
+  });
+});
+
+describe("showsWork", () => {
+  it("ting i Jobb vises bare når jobb er slått på; alt annet vises alltid", () => {
+    expect(showsWork("work", false)).toBe(false);
+    expect(showsWork("work", true)).toBe(true);
+    expect(showsWork("private", false)).toBe(true);
+    expect(showsWork("family", false)).toBe(true);
+    expect(showsWork(null, false)).toBe(true);
   });
 });
