@@ -3,6 +3,7 @@
  */
 import { isValidDate, PICK_CONTEXTS } from "./inbox";
 import { osloToUtcIso, type PickContext, type ProjectOption } from "./quick-add/parse";
+import { isReminderChoice } from "./reminders";
 
 export type Patch = Record<string, string | boolean | number | null>;
 export type PatchResult = { ok: true; patch: Patch } | { ok: false; message: string };
@@ -21,6 +22,7 @@ export type TaskInput = {
   notes?: string | null;
   is_pickable?: boolean;
   pick_context?: PickContext | null;
+  remind_minutes?: number | null;
 };
 
 const clean = (s: string | null | undefined) => {
@@ -46,6 +48,10 @@ export function taskPatch(input: TaskInput): PatchResult {
     if (d) patch.in_inbox = false;
   }
   if (input.notes !== undefined) patch.notes = clean(input.notes);
+  if (input.remind_minutes !== undefined) {
+    if (!isReminderChoice("task", input.remind_minutes)) return { ok: false, message: "Ukjent påminnelse." };
+    patch.remind_minutes = input.remind_minutes;
+  }
   if (input.is_pickable !== undefined) {
     if (input.is_pickable) {
       if (!input.pick_context || !PICK_CONTEXTS.some((c) => c.value === input.pick_context)) return { ok: false, message: "Velg et sted." };
@@ -77,6 +83,7 @@ export type AppointmentInput = {
   all_day: boolean;
   location?: string | null;
   notes?: string | null;
+  remind_minutes?: number | null;
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -103,6 +110,10 @@ export function appointmentPatch(input: AppointmentInput): PatchResult {
   const patch: Patch = { title, starts_at, ends_at, all_day: input.all_day };
   if (input.location !== undefined) patch.location = clean(input.location);
   if (input.notes !== undefined) patch.notes = clean(input.notes);
+  if (input.remind_minutes !== undefined) {
+    if (!isReminderChoice("appointment", input.remind_minutes)) return { ok: false, message: "Ukjent påminnelse." };
+    patch.remind_minutes = input.remind_minutes;
+  }
   return { ok: true, patch };
 }
 

@@ -18,7 +18,7 @@ describe("toItemRow", () => {
   it("oppgave i innboksen havner i Jobb", () => {
     expect(row("Ring kunden")).toEqual({
       ok: true,
-      row: { workspace_id: JOBB, kind: "task", title: "Ring kunden", in_inbox: true, project_id: null, parent_id: null, due_date: null, is_pickable: false, pick_context: null, starts_at: null, ends_at: null },
+      row: { workspace_id: JOBB, kind: "task", title: "Ring kunden", in_inbox: true, project_id: null, parent_id: null, due_date: null, is_pickable: false, pick_context: null, starts_at: null, ends_at: null, remind_minutes: null },
       people: [],
       where: "Innboks",
     });
@@ -44,7 +44,7 @@ describe("toItemRow", () => {
   it("avtale får start og slutt i UTC", () => {
     expect(row("Skrivekurs 21.11 12-20 #ukerevyen")).toMatchObject({
       ok: true,
-      row: { kind: "appointment", starts_at: "2026-11-21T11:00:00.000Z", ends_at: "2026-11-21T19:00:00.000Z", due_date: null, in_inbox: false, project_id: "p-uke" },
+      row: { kind: "appointment", starts_at: "2026-11-21T11:00:00.000Z", ends_at: "2026-11-21T19:00:00.000Z", due_date: null, in_inbox: false, project_id: "p-uke", remind_minutes: 30 },
     });
   });
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { CreateFamily, FamilyAdmin, MyColor, type Member } from "@/components/FamilyAdmin";
 import { personColor } from "@/lib/people";
+import { PushSetup } from "@/components/PushSetup";
 
 export const metadata = { title: "Familie · Ordna" };
 
@@ -38,6 +39,7 @@ export default async function FamilyPage() {
         <h1 className="h1 mt-1 md:text-3xl">{canAdmin ? "Administrer familie" : fam.name}</h1>
       </div>
       <FamilyAdmin members={members} canAdmin={canAdmin} />
+      <PushSetup />
       {members.find((m) => m.me) && <MyColor color={members.find((m) => m.me)!.color} />}
       <p className="text-sm text-muted">
         Skriv <span className="font-medium text-ink">#familie</span> for å legge noe i Familie, og <span className="font-medium text-ink">@navn</span> for hvem det gjelder. For eksempel «Fotball tirsdag kl 17 @{members.find((m) => m.child)?.name ?? "navn"} #familie».

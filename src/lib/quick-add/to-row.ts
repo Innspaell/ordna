@@ -1,3 +1,4 @@
+import { DEFAULT_APPOINTMENT_REMINDER } from "../reminders";
 import { osloToUtcIso, type PickContext, type ProjectOption, type QuickAddResult } from "./parse";
 
 export type ItemInsert = {
@@ -12,6 +13,7 @@ export type ItemInsert = {
   pick_context: PickContext | null;
   starts_at: string | null;
   ends_at: string | null;
+  remind_minutes: number | null;
 };
 
 export type ToRowResult =
@@ -51,6 +53,8 @@ export function toItemRow(
     pick_context: appointment ? null : (parsed.pickContext ?? null),
     starts_at: appointment && parsed.startDate && parsed.startTime ? osloToUtcIso(parsed.startDate, parsed.startTime) : null,
     ends_at: appointment && parsed.startDate && parsed.endTime ? osloToUtcIso(parsed.startDate, parsed.endTime) : null,
+    // Avtaler med klokkeslett får påminnelse litt før
+    remind_minutes: appointment && parsed.startTime ? DEFAULT_APPOINTMENT_REMINDER : null,
   };
 
   const base = target

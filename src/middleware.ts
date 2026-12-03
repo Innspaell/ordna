@@ -2,7 +2,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/auth"];
+// /api/paminnelser kalles av databasen hvert 5. minutt og sjekker sin egen hemmelighet
+const PUBLIC = ["/login", "/auth", "/api/paminnelser"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

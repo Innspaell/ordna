@@ -20,6 +20,7 @@ import { SeriesPanel } from "./SeriesPanel";
 import type { SeriesInfo } from "@/lib/series-info";
 import type { Scope } from "@/app/actions/items";
 import { PeoplePicker } from "./PeoplePicker";
+import { TASK_REMINDERS } from "@/lib/reminders";
 import type { PersonTag } from "@/lib/week";
 
 export type TaskData = {
@@ -30,6 +31,7 @@ export type TaskData = {
   notes: string | null;
   is_pickable: boolean;
   pick_context: PickContext | null;
+  remind_minutes: number | null;
   /** Valgt prosjekt eller delprosjekt (id fra prosjektlisten) */
   placeId: string;
 };
@@ -111,6 +113,22 @@ export function TaskEditor({ task, checklist, projects, who, backHref, series, t
             </button>
           )}
         </div>
+
+        {task.due_date && (
+          <div>
+            <label className="label" htmlFor="t-remind">Påminnelse</label>
+            <select
+              id="t-remind"
+              className="input"
+              defaultValue={task.remind_minutes ?? ""}
+              onChange={(e) => run(() => updateTask(task.id, { remind_minutes: e.target.value === "" ? null : Number(e.target.value) }, scope))}
+            >
+              {TASK_REMINDERS.map((c) => (
+                <option key={c.label} value={c.value ?? ""}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <label className="label" htmlFor="t-proj">Prosjekt</label>

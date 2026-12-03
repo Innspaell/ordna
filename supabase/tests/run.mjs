@@ -114,7 +114,7 @@ console.log("\nOrdna – datamodell\n");
 
 await test("migrasjonene kjører rent fra tom database", async () => {
   const tables = (await sql("select tablename from pg_tables where schemaname = 'public' order by 1")).map((r) => r.tablename);
-  eq(tables, ["board_posts", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "usage_events", "workspaces"]);
+  eq(tables, ["app_secrets", "board_posts", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "push_subscriptions", "usage_events", "workspaces"]);
 });
 
 await test("RLS er slått på for alle tabeller", async () => {
@@ -785,6 +785,58 @@ await test("bilder på tavla: bare familien kan laste opp og se, i sin egen mapp
   await fails(as(B.uid, "insert into storage.objects (bucket_id, name) values ('tavle', $1)", [`${fam}/snik.jpg`]), /row-level security/);
   await fails(as(child.uid, "insert into storage.objects (bucket_id, name) values ('tavle', 'ikke-en-mappe.jpg')", []), /row-level security/);
   await fails(as(child.uid, "insert into board_posts (workspace_id, kind, body, image_path) values ($1, 'image', 'x', 'annen/mappe.jpg')", [fam]), /Bildet må ligge i familiens mappe/);
+});
+
+// ── Påminnelser ──────────────────────────────────────────────────
+await test("påminnelsestid regnes fra start (avtale) eller frist kl 00 Oslo (oppgave), og nullstilles ved endring", async () => {
+  const priv = await wsOf(marthe.pid, "private");
+  const a = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes) values ($1, 'appointment', 'Tannlege', '2026-12-10T13:00:00Z', 30) returning id, remind_at", [priv]))[0];
+  eq(new Date(a.remind_at).toISOString(), "2026-12-10T12:30:00.000Z");
+  const t = (await as(marthe.uid, "insert into items (workspace_id, kind, title, due_date, remind_minutes) values ($1, 'task', 'Betal SFO', '2026-12-10', -480) returning id, remind_at", [priv]))[0];
+  eq(new Date(t.remind_at).toISOString(), "2026-12-10T07:00:00.000Z", "på dagen kl 08 Oslo");
+  await sql("update items set reminded_at = now() where id = $1", [a.id]);
+  const moved = (await as(marthe.uid, "update items set starts_at = '2026-12-11T13:00:00Z' where id = $1 returning remind_at, reminded_at", [a.id]))[0];
+  eq([new Date(moved.remind_at).toISOString(), moved.reminded_at], ["2026-12-11T12:30:00.000Z", null], "ny tid, varsles på nytt");
+  eq((await as(marthe.uid, "update items set remind_minutes = null where id = $1 returning remind_at", [t.id]))[0].remind_at, null);
+});
+
+await test("varsel-abonnement: bare dine egne; anon ingenting", async () => {
+  await as(marthe.uid, "insert into push_subscriptions (endpoint, p256dh, auth) values ('https://push.example/m1', 'k', 'a')");
+  eq((await as(marthe.uid, "select profile_id from push_subscriptions"))[0].profile_id, marthe.pid);
+  eq((await as(child.uid, "select 1 from push_subscriptions")).length, 0);
+  await fails(as(child.uid, "insert into push_subscriptions (profile_id, endpoint, p256dh, auth) values ($1, 'https://push.example/x', 'k', 'a')", [marthe.pid]), /row-level security/);
+  await fails(asAnon("select * from push_subscriptions"), /permission denied/);
+});
+
+await test("hemmeligheter (nøkler) kan bare leses av serveren", async () => {
+  await asService("insert into app_secrets (key, value) values ('test', 'hemmelig')");
+  await fails(as(marthe.uid, "select * from app_secrets"), /permission denied/);
+  await fails(asAnon("select * from app_secrets"), /permission denied/);
+  eq((await asService("select value from app_secrets where key = 'test'"))[0].value, "hemmelig");
+});
+
+await test("påminnelser som er klare: til personene på tingen, ellers hele familien, ellers eieren; én gang", async () => {
+  const priv = await wsOf(marthe.pid, "private");
+  const egen = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes) values ($1, 'appointment', 'Frisør', '2026-12-20T10:00:00Z', 15) returning id", [priv]))[0].id;
+  const felles = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes) values ($1, 'appointment', 'Juleverksted', '2026-12-20T10:00:00Z', 60) returning id", [fam]))[0].id;
+  const kamp = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes) values ($1, 'appointment', 'Kamp', '2026-12-20T10:00:00Z', 30) returning id", [fam]))[0].id;
+  await as(marthe.uid, "insert into item_people (item_id, profile_id) values ($1, $2)", [kamp, child.pid]);
+  const ferdig = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes, status) values ($1, 'appointment', 'Avlyst', '2026-12-20T10:00:00Z', 30, 'cancelled') returning id", [priv]))[0].id;
+  await fails(as(marthe.uid, "select * from claim_due_reminders('2026-12-20T10:00:00Z')"), /permission denied/);
+  const rows = await asService("select item_id, profile_id from claim_due_reminders('2026-12-20T10:00:00Z')");
+  const to = (id) => rows.filter((r) => r.item_id === id).map((r) => r.profile_id).sort();
+  eq(to(egen), [marthe.pid]);
+  eq(to(kamp), [child.pid]);
+  const members = (await sql("select profile_id from memberships where workspace_id = $1", [fam])).map((r) => r.profile_id).sort();
+  eq(to(felles), members);
+  eq(to(ferdig), []);
+  eq((await asService("select * from claim_due_reminders('2026-12-20T10:00:00Z')")).filter((r) => [egen, felles, kamp].includes(r.item_id)).length, 0, "bare én gang");
+});
+
+await test("gamle påminnelser (over 2 timer for sent) sendes ikke", async () => {
+  const priv = await wsOf(marthe.pid, "private");
+  const gammel = (await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, remind_minutes) values ($1, 'appointment', 'Gammel', '2026-12-01T10:00:00Z', 30) returning id", [priv]))[0].id;
+  eq((await asService("select item_id from claim_due_reminders('2026-12-20T12:00:00Z')")).filter((r) => r.item_id === gammel).length, 0);
 });
 
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);

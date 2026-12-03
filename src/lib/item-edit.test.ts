@@ -134,3 +134,15 @@ describe("moveSortOrder", () => {
     ]);
   });
 });
+
+describe("påminnelse i redigering", () => {
+  it("oppgave og avtale tar bare kjente valg", () => {
+    expect(taskPatch({ remind_minutes: -480 })).toEqual({ ok: true, patch: { remind_minutes: -480 } });
+    expect(taskPatch({ remind_minutes: 30 }).ok).toBe(false);
+    const a = appointmentPatch({ title: "Tannlege", date: "2026-12-10", start: "14:00", end: "", all_day: false, remind_minutes: 60 });
+    expect(a.ok && a.patch.remind_minutes).toBe(60);
+    expect(appointmentPatch({ title: "x", date: "2026-12-10", start: "14:00", end: "", all_day: false, remind_minutes: -480 }).ok).toBe(false);
+    const none = appointmentPatch({ title: "x", date: "2026-12-10", start: "14:00", end: "", all_day: false });
+    expect(none.ok && "remind_minutes" in none.patch).toBe(false);
+  });
+});

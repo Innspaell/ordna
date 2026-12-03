@@ -18,7 +18,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const [{ data: item }, { data: checklist }, { projects }] = await Promise.all([
     supabase
       .from("items")
-      .select("id, title, status, due_date, notes, is_pickable, pick_context, project_id, parent_id, in_inbox, workspace_id, status, series_id, occurrence_date, projects(name)")
+      .select("id, title, status, due_date, notes, is_pickable, pick_context, remind_minutes, project_id, parent_id, in_inbox, workspace_id, status, series_id, occurrence_date, projects(name)")
       .eq("id", id)
       .eq("kind", "task")
       .maybeSingle(),
@@ -39,6 +39,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     notes: item.notes,
     is_pickable: item.is_pickable,
     pick_context: item.pick_context,
+    remind_minutes: (item.remind_minutes as number | null) ?? null,
     placeId: (item.parent_id as string | null) ?? (item.project_id as string | null) ?? "",
   };
   const projectName = (item.projects as unknown as { name: string } | null)?.name;

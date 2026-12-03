@@ -9,6 +9,7 @@ import type { ProjectOption } from "@/lib/quick-add/parse";
 import { ProjectSelect } from "./ProjectSelect";
 import { PeoplePicker } from "./PeoplePicker";
 import { PlaceInput } from "./PlaceInput";
+import { APPOINTMENT_REMINDERS } from "@/lib/reminders";
 import type { PersonTag } from "@/lib/week";
 
 export type AppointmentData = {
@@ -22,6 +23,7 @@ export type AppointmentData = {
   notes: string;
   placeId: string;
   cancelled: boolean;
+  remind_minutes: number | null;
 };
 
 export function AppointmentEditor({ appt, projects, who, backHref, series, today }: { appt: AppointmentData; projects: ProjectOption[]; who: { options: PersonTag[]; selected: string[] }; backHref: string; series: SeriesInfo | null; today: string }) {
@@ -34,7 +36,7 @@ export function AppointmentEditor({ appt, projects, who, backHref, series, today
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = <K extends keyof AppointmentData>(k: K, v: AppointmentData[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const dirty = (["title", "date", "start", "end", "all_day", "location", "notes"] as const).some((k) => form[k] !== appt[k]);
+  const dirty = (["title", "date", "start", "end", "all_day", "location", "notes", "remind_minutes"] as const).some((k) => form[k] !== appt[k]);
   const endBeforeStart = !form.all_day && form.end !== "" && form.start !== "" && form.end <= form.start;
 
   function save(e: React.FormEvent) {
@@ -49,6 +51,7 @@ export function AppointmentEditor({ appt, projects, who, backHref, series, today
         all_day: form.all_day,
         location: form.location,
         notes: form.notes,
+        remind_minutes: form.remind_minutes,
       }, series ? scope : "one");
       if (res.ok) {
         setMsg({ ok: true, text: `Lagret${all}` });
@@ -102,6 +105,15 @@ export function AppointmentEditor({ appt, projects, who, backHref, series, today
         <div>
           <label className="label" htmlFor="a-loc">Sted</label>
           <PlaceInput id="a-loc" value={form.location} onChange={(v) => set("location", v)} />
+        </div>
+
+        <div>
+          <label className="label" htmlFor="a-remind">Påminnelse</label>
+          <select id="a-remind" className="input" value={form.remind_minutes ?? ""} onChange={(ev) => set("remind_minutes", ev.target.value === "" ? null : Number(ev.target.value))}>
+            {APPOINTMENT_REMINDERS.map((c) => (
+              <option key={c.label} value={c.value ?? ""}>{c.label}</option>
+            ))}
+          </select>
         </div>
 
         <div>

@@ -11,7 +11,7 @@ import { osloParts } from "@/lib/item-edit";
 type Result = { ok: true; count?: number } | { ok: false; message: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FREQS: Freq[] = ["daily", "weekly", "monthly", "yearly"];
-const ITEM_COLS = "id, workspace_id, project_id, parent_id, kind, title, notes, location, starts_at, ends_at, all_day, due_date, pick_context, is_pickable, series_id, occurrence_date, item_people(profile_id)";
+const ITEM_COLS = "id, workspace_id, project_id, parent_id, kind, title, notes, location, starts_at, ends_at, all_day, due_date, pick_context, is_pickable, remind_minutes, series_id, occurrence_date, item_people(profile_id)";
 type ItemRow = Parameters<typeof templateOf>[0] & { id: string; series_id: string | null; occurrence_date: string | null; item_people: { profile_id: string }[] | null };
 
 /** Gjør en oppgave eller avtale om til en serie. Denne blir første gang; resten legges inn med en gang. */

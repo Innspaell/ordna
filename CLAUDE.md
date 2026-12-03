@@ -156,5 +156,12 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - Ferdige avtaler blir hvite med grå kant (ikke gjennomsiktige). Grå tekst er text-muted. Større trykkflater (× 44 px, merkelapp 44 px). Fjern på tavla kan angres i 10 s.
   - Opptatt-rader har aria-label med navn og tid. Forklaringen for opptatt vises også på Dag.
   - Marthe er admin i familien (bevisst): kan slå jobb av/på og lage barnekoder.
+- Påminnelser (3.12): migrasjon 20261203223107_paminnelser kjørt i prod. Biblioteket web-push.
+  - items.remind_minutes (avtale: minutter før start; oppgave: før fristdagen kl 00 Oslo, -480 = på dagen kl 08, 360 = dagen før kl 18). remind_at regnes av triggeren items_remind_at; reminded_at nullstilles når tiden endres.
+  - push_subscriptions (bare egne), app_secrets (bare service role: cron_secret, vapid_public/vapid_private lages første gang de trengs).
+  - claim_due_reminders(now) (bare service role): merker som sendt og gir mottakere (personene; ellers hele familien; ellers den som laget den; jobb ikke når jobb er av; >2 t for sent hoppes over).
+  - pg_cron-jobben «ordna-paminnelser» kaller POST /api/paminnelser hvert 5. minutt med x-ordna-cron. /api/push: offentlig nøkkel, lagre/fjerne enhet, prøvevarsel. public/sw.js viser varsler og åpner riktig side.
+  - Valg i src/lib/reminders.ts (avtale: Ingen/15/30 min/1 t/2 t/1 dag; oppgave: Ingen/På dagen kl 08/Dagen før kl 18). Nye avtaler med klokkeslett får 30 min (to-row). Serier kopierer valget.
+  - PushSetup på /familie (iPhone: må ligge på Hjem-skjermen). Alt krever SUPABASE_SERVICE_ROLE_KEY i Vercel.
 - Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).
