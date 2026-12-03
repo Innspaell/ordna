@@ -185,3 +185,13 @@ export async function setMyColor(color: string): Promise<FamilyResult> {
   refresh();
   return { ok: true };
 }
+
+/** Slå jobb av eller på for en voksen i familien. Databasen sjekker at du administrerer familien. */
+export async function setWorkEnabled(profileId: string, on: boolean): Promise<FamilyResult> {
+  if (!/^[0-9a-f-]{36}$/i.test(profileId)) return { ok: false, message: "Ukjent person." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_work_enabled", { p_profile: profileId, p_on: on });
+  if (error) return { ok: false, message: /Barn/.test(error.message) ? "Barn kan ikke ha jobb." : /administrerer/.test(error.message) ? "Bare den som administrerer familien kan endre dette." : "Kunne ikke lagre." };
+  refresh();
+  return { ok: true };
+}

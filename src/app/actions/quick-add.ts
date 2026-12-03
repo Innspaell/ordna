@@ -47,6 +47,7 @@ export async function quickAdd(input: {
   });
   const result = toItemRow(parsed, {
     defaultWorkspaceId: ctx.defaultWorkspaceId,
+    defaultWorkspaceName: ctx.defaultWorkspaceName,
     familyWorkspaceId: ctx.familyWorkspaceId,
     projects: ctx.projects,
     chosenProjectId: input.chosenProjectId,

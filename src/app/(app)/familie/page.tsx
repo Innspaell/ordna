@@ -21,11 +21,11 @@ export default async function FamilyPage() {
 
   const { data: rows } = await supabase
     .from("memberships")
-    .select("role, profile_id, profiles!inner(id, display_name, color, managed_by_profile_id)")
+    .select("role, profile_id, profiles!inner(id, display_name, color, managed_by_profile_id, work_enabled)")
     .eq("workspace_id", fam.id);
-  type R = { role: string; profile_id: string; profiles: { id: string; display_name: string; color: string | null; managed_by_profile_id: string | null } };
+  type R = { role: string; profile_id: string; profiles: { id: string; display_name: string; color: string | null; managed_by_profile_id: string | null; work_enabled: boolean } };
   const members: Member[] = ((rows ?? []) as unknown as R[])
-    .map((r) => ({ id: r.profiles.id, name: r.profiles.display_name, child: !!r.profiles.managed_by_profile_id, role: r.role, me: r.profiles.id === me, color: personColor(r.profiles) }))
+    .map((r) => ({ id: r.profiles.id, name: r.profiles.display_name, child: !!r.profiles.managed_by_profile_id, role: r.role, me: r.profiles.id === me, color: personColor(r.profiles), work: !!r.profiles.work_enabled }))
     .sort((a, b) => Number(a.child) - Number(b.child) || a.name.localeCompare(b.name, "nb"));
   const myRole = members.find((m) => m.me)?.role;
   const canAdmin = myRole === "owner" || myRole === "admin";

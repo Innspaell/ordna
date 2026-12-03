@@ -3,7 +3,7 @@ import { parseContextFilter } from "@/lib/focus";
 import { osloToday, type PickContext } from "@/lib/quick-add/parse";
 import { PickList, type PickRow } from "@/components/PickList";
 
-export const metadata = { title: "Plukkliste · Ordna" };
+export const metadata = { title: "Min arbeidsdag · Ordna" };
 
 type Row = { id: string; title: string; pick_context: PickContext | null; due_date: string | null; projects: { name: string } | null };
 const toRow = (r: Row): PickRow => ({ id: r.id, title: r.title, context: r.pick_context, due_date: r.due_date, project: r.projects?.name ?? null });
@@ -38,7 +38,7 @@ export default async function PickPage({ searchParams }: { searchParams: Promise
   return (
     <main className="page space-y-4">
       <header>
-        <h1 className="h1">Plukkliste</h1>
+        <h1 className="h1">Min arbeidsdag</h1>
         <p className="mt-1 text-sm text-muted">Ting du kan gjøre når det passer. Plukk opptil tre til Fokus i dag.</p>
       </header>
       <PickList focus={((focus ?? []) as unknown as Row[]).map(toRow)} items={((items ?? []) as unknown as Row[]).map(toRow)} filter={filter} today={today} />

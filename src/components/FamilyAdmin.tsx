@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { addAdult, addChild, createFamily, newChildCode, setMyColor } from "@/app/actions/family";
+import { addAdult, addChild, createFamily, newChildCode, setMyColor, setWorkEnabled } from "@/app/actions/family";
 import { PERSON_COLORS } from "@/lib/people";
 
-export type Member = { id: string; name: string; child: boolean; role: string; me: boolean; color: string };
+export type Member = { id: string; name: string; child: boolean; role: string; me: boolean; color: string; work: boolean };
 
 /** Velg din egen farge. Den brukes overalt der det står hvem noe gjelder. */
 export function MyColor({ color }: { color: string }) {
@@ -113,6 +113,11 @@ export function FamilyAdmin({ members, canAdmin }: { members: Member[]; canAdmin
     <div className="space-y-4">
       <section className="card space-y-1 py-3">
         <h2 className="h2">Medlemmer</h2>
+        {canAdmin && (
+          <p className="text-xs text-muted">
+            Med jobb på får personen Jobb med prosjekter, fokus og plukkliste. Familien ser jobbavtaler som «Jobb» og private avtaler som «Opptatt», bare med klokkeslett.
+          </p>
+        )}
         <ul className="divide-y divide-[#f0f2f5]">
           {members.map((m) => (
             <li key={m.id} className="space-y-2 py-2.5">
@@ -124,6 +129,20 @@ export function FamilyAdmin({ members, canAdmin }: { members: Member[]; canAdmin
                   </div>
                   <div className="text-xs text-muted">{m.child ? "Barn" : m.role === "owner" ? "Voksen · eier" : "Voksen"}</div>
                 </div>
+                {canAdmin && !m.child && (
+                  <button
+                    type="button"
+                    aria-pressed={m.work}
+                    disabled={pending}
+                    onClick={() => run(() => setWorkEnabled(m.id, !m.work))}
+                    className="flex items-center gap-2 text-sm text-muted"
+                  >
+                    Jobb
+                    <span className={`relative inline-block h-7 w-12 rounded-full transition ${m.work ? "bg-brand" : "bg-[#c9d0d8]"}`}>
+                      <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white transition-all ${m.work ? "right-[3px]" : "left-[3px]"}`} />
+                    </span>
+                  </button>
+                )}
                 {canAdmin && m.child && (
                   <button
                     type="button"

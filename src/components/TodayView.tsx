@@ -9,6 +9,7 @@ import type { DayAppointment, DayItem, TodayView as View } from "@/lib/today";
 import { APPOINTMENT_COLOR, NO_PROJECT_COLOR, projectColor, taskStatusKey } from "@/lib/ui";
 import { Dot, StatusPill } from "./StatusPill";
 import { PersonBadges } from "./PersonFilter";
+import { BUSY_STYLE, WorkTag } from "./WeekView";
 import { RepeatIcon } from "./SeriesPanel";
 import { completeTasks } from "@/app/actions/items";
 
@@ -90,6 +91,7 @@ export function TodayView({ view, today }: { view: View; today: string }) {
                   <Link href={`/oppgave/${t.id}`} className={`flex items-center gap-1.5 text-[15px] break-words hover:text-brand ${done ? "text-muted line-through" : ""}`}>
                     {t.title}
                     {t.repeats && <RepeatIcon className="text-muted" />}
+                    {t.work && <WorkTag />}
                   </Link>
                   <div className="flex items-center gap-1.5 text-xs text-muted">
                     <Dot color={t.projectId ? projectColor(t.projectId) : NO_PROJECT_COLOR} />
@@ -126,6 +128,7 @@ export function TodayView({ view, today }: { view: View; today: string }) {
 }
 
 function AppointmentRow({ a }: { a: DayAppointment }) {
+  if (a.busy) return <BusyRow a={a} />;
   const when = a.all_day ? "Hele dagen" : a.starts_at ? `${time.format(new Date(a.starts_at))}${a.ends_at ? `–${time.format(new Date(a.ends_at))}` : ""}` : "";
   return (
     <li className={`flex items-stretch gap-3 py-2 ${a.past || a.status === "cancelled" ? "opacity-50" : ""}`}>
@@ -135,11 +138,24 @@ function AppointmentRow({ a }: { a: DayAppointment }) {
         <Link href={`/avtale/${a.id}`} className={`flex items-center gap-1.5 text-[15px] break-words hover:text-brand ${a.status === "cancelled" ? "line-through" : ""}`}>
           {a.title}
           {a.repeats && <RepeatIcon className="text-muted" />}
+          {a.work && <WorkTag />}
           {a.status === "cancelled" && <span className="text-xs font-semibold text-bad no-underline">Avlyst</span>}
         </Link>
         {(a.project || a.person) && <div className="text-xs text-muted">{[a.person, a.project].filter(Boolean).join(" · ")}</div>}
       </div>
       <span className="self-center"><Badge i={a} /></span>
+    </li>
+  );
+}
+
+/** Andres jobb eller private avtale: grå og stripete, bare klokkeslett, kan ikke åpnes. */
+function BusyRow({ a }: { a: DayAppointment }) {
+  const when = a.all_day ? "Hele dagen" : a.starts_at ? `${time.format(new Date(a.starts_at))}${a.ends_at ? `–${time.format(new Date(a.ends_at))}` : ""}` : "";
+  return (
+    <li className={`my-1 flex items-center gap-3 rounded-lg px-3 py-2 ${a.past ? "opacity-50" : ""}`} style={BUSY_STYLE}>
+      <span className="w-24 shrink-0 text-[13px] font-semibold tabular-nums">{when}</span>
+      <span className="flex-1 text-[15px] font-semibold">{a.title}</span>
+      <Badge i={a} />
     </li>
   );
 }

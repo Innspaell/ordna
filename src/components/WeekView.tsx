@@ -11,8 +11,12 @@ export const EntryTitle = ({ e, className = "" }: { e: WeekEntry; className?: st
   <span className={`${className} ${e.cancelled ? "line-through opacity-70" : ""}`}>
     {e.title}
     {e.repeats && <RepeatIcon className="ml-1 inline align-[-2px] opacity-70" />}
+    {e.work && <WorkTag />}
   </span>
 );
+
+/** Lite «JOBB»-merke på dine egne jobbting. */
+export const WorkTag = () => <span className="ml-1.5 inline-block rounded bg-[#eef0f3] px-1.5 align-[1px] text-[10px] font-bold tracking-wide text-muted">JOBB</span>;
 
 type View = { days: WeekDay[]; rows: WeekRow[] };
 
@@ -25,6 +29,21 @@ export const TONE: Record<Tone, string> = {
   overdue: STATUS.overdue.bg,
 };
 export const LABEL: Record<Tone, string> = { appt: "Avtale", due: "Frist", focus: "Fokus", overdue: "Forfalt" };
+/** Grå, stripete blokk for andres jobb og private avtaler. */
+export const BUSY_STYLE: React.CSSProperties = {
+  background: "repeating-linear-gradient(135deg, #eef0f3 0 8px, #e3e6eb 8px 16px)",
+  color: "#5b6673",
+  borderColor: "#c9d0d8",
+  borderLeftColor: "#c9d0d8",
+  boxShadow: "none",
+};
+
+/** Lenke til tingen, eller en vanlig blokk når det er andres opptatt-tid (den kan ikke åpnes). */
+export function EntryLink({ e, className, style, children }: { e: WeekEntry; className: string; style?: React.CSSProperties; children: React.ReactNode }) {
+  if (e.busy) return <div className={className} style={{ ...style, ...BUSY_STYLE }}>{children}</div>;
+  return <Link href={href(e)} className={className} style={style}>{children}</Link>;
+}
+
 export const href = (e: WeekEntry) => (e.kind === "appointment" ? `/avtale/${e.id}` : `/oppgave/${e.id}`);
 
 /** Mobil: én rad per dag. */
@@ -40,9 +59,9 @@ export function WeekDays({ view }: { view: View }) {
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             {d.entries.length === 0 && <span className="py-1.5 text-sm text-[#98a2b3]">Ledig</span>}
             {d.entries.map((e) => (
-              <Link
+              <EntryLink
                 key={`${e.id}-${e.tone}`}
-                href={href(e)}
+                e={e}
                 className="flex flex-col gap-px rounded-lg border-l-4 px-2.5 py-1.5"
                 style={
                   e.tone === "appt"
@@ -64,7 +83,7 @@ export function WeekDays({ view }: { view: View }) {
                   )}
                 </span>
                 <span className="text-xs text-muted">{[e.tone === "appt" ? e.top : e.top !== LABEL[e.tone] ? e.top : null, e.personName, e.projectName].filter(Boolean).join(" · ")}</span>
-              </Link>
+              </EntryLink>
             ))}
           </div>
         </div>
@@ -109,9 +128,9 @@ export function WeekGrid({ view, byPerson = false }: { view: View; byPerson?: bo
               {r.cells.map((cell, i) => (
                 <div key={i} className={`flex flex-col gap-1.5 border-l border-[#f0f2f5] p-2 ${view.days[i].isToday ? "bg-[#f3f8f6]" : ""}`}>
                   {cell.map((e) => (
-                    <Link
+                    <EntryLink
                       key={`${e.id}-${e.tone}`}
-                      href={href(e)}
+                      e={e}
                       className="flex flex-col gap-px rounded-md px-2 py-1.5 text-white hover:brightness-110"
                       style={byPerson ? { background: r.color, boxShadow: e.tone === "overdue" ? `inset 4px 0 0 ${TONE.overdue}` : undefined } : { background: TONE[e.tone] }}
                     >
@@ -122,7 +141,7 @@ export function WeekGrid({ view, byPerson = false }: { view: View; byPerson?: bo
                       ) : (
                         e.personName && <span className="text-[11px] opacity-90">{e.personName}</span>
                       )}
-                    </Link>
+                    </EntryLink>
                   ))}
                 </div>
               ))}

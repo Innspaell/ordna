@@ -22,7 +22,7 @@ export type ToRowResult =
 /** Gjør en tolket tekst om til en rad i items, klar for lagring. */
 export function toItemRow(
   parsed: QuickAddResult,
-  ctx: { defaultWorkspaceId: string; familyWorkspaceId?: string | null; projects: ProjectOption[]; chosenProjectId?: string },
+  ctx: { defaultWorkspaceId: string; defaultWorkspaceName?: string | null; familyWorkspaceId?: string | null; projects: ProjectOption[]; chosenProjectId?: string },
 ): ToRowResult {
   if (!parsed.title) return { ok: false, reason: "empty_title" };
 
@@ -61,7 +61,7 @@ export function toItemRow(
       ? "Plukklisten"
       : row.in_inbox
         ? "Innboks"
-        : (workspace?.name ?? "Jobb");
+        : (workspace?.name ?? ctx.defaultWorkspaceName ?? "Jobb");
   const names = parsed.people.map((p) => p.name);
   const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} og ${names[names.length - 1]}` : names[0];
   const where = who ? `${base} · ${who}` : base;

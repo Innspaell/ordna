@@ -114,7 +114,7 @@ console.log("\nOrdna – datamodell\n");
 
 await test("migrasjonene kjører rent fra tom database", async () => {
   const tables = (await sql("select tablename from pg_tables where schemaname = 'public' order by 1")).map((r) => r.tablename);
-  eq(tables, ["checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "usage_events", "workspaces"]);
+  eq(tables, ["board_posts", "checklist_items", "child_login_codes", "item_people", "item_series", "items", "list_events", "memberships", "organizations", "profiles", "projects", "usage_events", "workspaces"]);
 });
 
 await test("RLS er slått på for alle tabeller", async () => {
@@ -714,6 +714,77 @@ await test("en serie i Familie kan brukes av et prosjekt i Familie (raden får o
   // Appen sender standardområdet, men prosjektet ligger i Familie
   const r = await as(famOwner.uid, "insert into items (workspace_id, project_id, kind, title, due_date, series_id, occurrence_date) values ($1, $2, 'task', 'Trening', '2026-12-01', $3, '2026-12-01') returning workspace_id, series_id", [jobb, fp, s4]);
   eq([r[0].workspace_id, r[0].series_id], [fam, s4]);
+});
+
+// ── Familie først: jobb per person, opptatt-blokker, tavla ───────
+const wsOf = async (pid, kind) => (await one("select w.id from workspaces w join memberships m on m.workspace_id = w.id where m.profile_id = $1 and m.role = 'owner' and w.kind = $2", [pid, kind])).id;
+
+await test("bare familiens administrator kan slå jobb av og på for en voksen, ikke for barn", async () => {
+  eq((await one("select work_enabled from profiles where id = $1", [marthe.pid])).work_enabled, false, "av som standard");
+  await as(famOwner.uid, "select set_work_enabled($1, true)", [marthe.pid]);
+  eq((await one("select work_enabled from profiles where id = $1", [marthe.pid])).work_enabled, true);
+  await fails(as(child.uid, "select set_work_enabled($1, false)", [marthe.pid]), /Bare den som administrerer familien/);
+  await fails(as(B.uid, "select set_work_enabled($1, false)", [marthe.pid]), /Bare den som administrerer familien/);
+  await fails(as(famOwner.uid, "select set_work_enabled($1, true)", [child.pid]), /Barn kan ikke ha jobb/);
+  await fails(as(marthe.uid, "update profiles set work_enabled = false where id = $1", [marthe.pid]), /permission denied/);
+});
+
+await test("familien ser andres jobb og private avtaler som opptatt, uten tittel eller sted", async () => {
+  const mJobb = await wsOf(marthe.pid, "work");
+  const mPriv = await wsOf(marthe.pid, "private");
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, location, starts_at, ends_at) values ($1, 'appointment', 'Hemmelig kundemøte', 'Oslo', '2026-12-07T08:00:00Z', '2026-12-07T14:00:00Z')", [mJobb]);
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, all_day) values ($1, 'appointment', 'Lege', '2026-12-08T23:00:00Z', true)", [mPriv]);
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, due_date) values ($1, 'task', 'Frist i jobb', '2026-12-07')", [mJobb]);
+  await as(marthe.uid, "insert into items (workspace_id, kind, title, starts_at, status) values ($1, 'appointment', 'Avlyst', '2026-12-07T10:00:00Z', 'cancelled')", [mJobb]);
+
+  const busy = await as(child.uid, "select * from family_busy('2026-12-06T23:00:00Z', '2026-12-13T23:00:00Z') order by starts_at");
+  eq(busy.map((b) => [b.profile_id, b.kind, b.all_day]), [[marthe.pid, "work", false], [marthe.pid, "private", true]]);
+  eq(Object.keys(busy[0]).sort(), ["all_day", "ends_at", "kind", "profile_id", "starts_at"], "ingen tittel, sted eller id");
+  eq((await as(child.uid, "select 1 from items where title = 'Hemmelig kundemøte'")).length, 0, "selve avtalen er fortsatt skjult");
+});
+
+await test("jobb som er slått av vises ikke, privat vises fortsatt; egne og utenforstående vises ikke", async () => {
+  await as(famOwner.uid, "select set_work_enabled($1, false)", [marthe.pid]);
+  const busy = await as(child.uid, "select kind from family_busy('2026-12-06T23:00:00Z', '2026-12-13T23:00:00Z')");
+  eq(busy.map((b) => b.kind), ["private"]);
+  eq((await as(marthe.uid, "select * from family_busy('2026-12-06T23:00:00Z', '2026-12-13T23:00:00Z')")).length, 0, "ikke sine egne");
+  eq((await as(B.uid, "select * from family_busy('2026-12-06T23:00:00Z', '2026-12-13T23:00:00Z')")).length, 0, "ikke for andre enn familien");
+  await fails(asAnon("select * from family_busy(now(), now())"), /permission denied/);
+  await fails(as(child.uid, "select * from family_busy('2026-01-01', '2026-12-31')"), /For langt tidsrom/);
+});
+
+let post;
+await test("alle i familien kan skrive på tavla og merke med navn, og alle ser det", async () => {
+  post = (await as(child.uid, "insert into board_posts (workspace_id, body, tagged, expires_on) values ($1, 'Husk gymtøy fredag', $2, '2026-12-11') returning id", [fam, [child.pid]]))[0].id;
+  eq((await as(marthe.uid, "select body, tagged from board_posts where id = $1", [post]))[0].tagged, [child.pid]);
+  eq((await as(B.uid, "select 1 from board_posts")).length, 0, "utenforstående ser ingenting");
+  await fails(asAnon("select * from board_posts"), /permission denied/);
+});
+
+await test("tavla er bare for Familie, og merkede må være med i familien", async () => {
+  const priv = await wsOf(marthe.pid, "private");
+  await fails(as(marthe.uid, "insert into board_posts (workspace_id, body) values ($1, 'x')", [priv]), /Tavla finnes bare i Familie/);
+  await fails(as(child.uid, "insert into board_posts (workspace_id, body, tagged) values ($1, 'x', $2)", [fam, [B.pid]]), /ikke med i familien/);
+  await fails(as(child.uid, "insert into board_posts (workspace_id, body) values ($1, '  ')", [fam]), /check constraint/);
+});
+
+await test("barnet kan endre og slette sine egne lapper, ikke andres; voksne kan rydde alt", async () => {
+  const voksen = (await as(marthe.uid, "insert into board_posts (workspace_id, kind, label, body) values ($1, 'info', 'Wifi', 'Nett / passord') returning id", [fam]))[0].id;
+  eq((await as(child.uid, "update board_posts set body = 'endret' where id = $1 returning 1", [voksen])).length, 0);
+  eq((await as(child.uid, "delete from board_posts where id = $1 returning 1", [voksen])).length, 0);
+  eq((await as(child.uid, "update board_posts set body = 'Husk gymtøy fredag!' where id = $1 returning 1", [post])).length, 1);
+  eq((await as(child.uid, "update board_posts set created_by_profile_id = $1 where id = $2 returning 1", [child.pid, voksen])).length, 0, "kan ikke ta over andres lapp");
+  await fails(as(child.uid, "update board_posts set created_by_profile_id = $1 where id = $2", [marthe.pid, post]), /skaper kan ikke endres/);
+  eq((await as(famOwner.uid, "delete from board_posts where id = $1 returning 1", [post])).length, 1);
+});
+
+await test("bilder på tavla: bare familien kan laste opp og se, i sin egen mappe", async () => {
+  await as(child.uid, "insert into storage.objects (bucket_id, name) values ('tavle', $1)", [`${fam}/lapp.jpg`]);
+  eq((await as(marthe.uid, "select name from storage.objects where bucket_id = 'tavle'")).length, 1);
+  eq((await as(B.uid, "select name from storage.objects where bucket_id = 'tavle'")).length, 0);
+  await fails(as(B.uid, "insert into storage.objects (bucket_id, name) values ('tavle', $1)", [`${fam}/snik.jpg`]), /row-level security/);
+  await fails(as(child.uid, "insert into storage.objects (bucket_id, name) values ('tavle', 'ikke-en-mappe.jpg')", []), /row-level security/);
+  await fails(as(child.uid, "insert into board_posts (workspace_id, kind, body, image_path) values ($1, 'image', 'x', 'annen/mappe.jpg')", [fam]), /Bildet må ligge i familiens mappe/);
 });
 
 console.log(`\n${passed} bestått, ${failures.length} feilet\n`);

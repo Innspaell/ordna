@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SELECTION_COOKIE, SHARED, SHARED_COLOR, isMyFocus, isShown, parseSelection, personColor, personKeys, type Person } from "./people";
 import type { PersonTag } from "./week";
+import { busyToItems, type BusyRow } from "./busy";
 
 export const ROWS_COOKIE = "ordna_rader";
 
@@ -25,6 +26,8 @@ export type FamilyView = {
   people: Person[];
   selection: string[];
   rows: "project" | "person";
+  /** Jobb er slått på for deg (prosjekter, plukk, fokus og jobbavtaler) */
+  workEnabled: boolean;
 };
 
 export async function loadFamilyView(supabase: SupabaseClient): Promise<FamilyView> {
@@ -32,7 +35,7 @@ export async function loadFamilyView(supabase: SupabaseClient): Promise<FamilyVi
   const myId = (me as string | null) ?? "";
   const { data: fam } = await supabase.from("workspaces").select("id").eq("kind", "family").order("created_at").limit(1).maybeSingle();
   const [{ data: mine }, members] = await Promise.all([
-    supabase.from("profiles").select("managed_by_profile_id").eq("id", myId).maybeSingle(),
+    supabase.from("profiles").select("managed_by_profile_id, work_enabled").eq("id", myId).maybeSingle(),
     fam
       ? supabase.from("memberships").select("profiles!inner(id, display_name, color, managed_by_profile_id)").eq("workspace_id", fam.id)
       : Promise.resolve({ data: [] as unknown[] }),
@@ -56,6 +59,7 @@ export async function loadFamilyView(supabase: SupabaseClient): Promise<FamilyVi
     people,
     selection: enabled ? parseSelection(jar.get(SELECTION_COOKIE)?.value, all, myId, child) : all,
     rows: jar.get(ROWS_COOKIE)?.value === "person" ? "person" : "project",
+    workEnabled: !!mine?.work_enabled,
   };
 }
 
@@ -81,3 +85,14 @@ export const joinNames = (tags: PersonTag[]) => {
 
 export const visible = (r: PersonFields, fv: FamilyView) => !fv.enabled || isShown(personOf(r, fv).keys, fv.selection);
 export const myFocus = (r: PersonFields, fv: FamilyView) => !fv.enabled || isMyFocus({ keys: personOf(r, fv).keys, created_by_profile_id: r.created_by_profile_id }, fv.me);
+
+/** Andres jobb og private avtaler i tidsrommet, som avtaler med bare tidspunkt (følger personvelgeren). */
+export async function loadBusy(supabase: SupabaseClient, fv: FamilyView, from: string, to: string) {
+  if (!fv.people.length) return [];
+  const { data, error } = await supabase.rpc("family_busy", { p_from: from, p_to: to });
+  if (error || !data) return [];
+  return busyToItems(data as BusyRow[], fv.people).filter((b) => !fv.enabled || isShown(b.person_keys ?? [], fv.selection));
+}
+
+/** Din egen ting i Jobb? (vises med JOBB-merke) */
+export const isMyWork = (r: PersonFields) => r.workspaces?.kind === "work";

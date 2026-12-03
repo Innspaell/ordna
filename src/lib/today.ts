@@ -22,6 +22,10 @@ export type DayItem = {
   personTags?: import("./week").PersonTag[];
   /** Del av en gjentakelse */
   repeats?: boolean;
+  /** Andres jobb eller private avtale: bare tidspunkt */
+  busy?: "work" | "private" | null;
+  /** Din egen ting i Jobb */
+  work?: boolean;
 };
 
 export type DayAppointment = DayItem & { past: boolean };

@@ -1,10 +1,10 @@
-# Ordna – prosjekt- og hverdagssystem
+# Ordna – familieplanlegger med jobb som tillegg
 
-Personlig system for prosjekter, oppgaver, avtaler og dagsplan.
-Eier: Erlend (InnSpaell AS). Fase 1: én bruker, klar for flere.
+Familiens felles kalender, handleliste, tavle og innboks. Jobb (prosjekter, fokus, plukkliste) slås på per voksen.
+Eier og hovedbruker: Erlend (InnSpaell AS).
 
 Kravspesifikasjon fase 1: https://claude.ai/artifact/BbUD9P2ft4z3T6LY7TwsPi
-Konseptdokument: https://claude.ai/artifact/P3PGk1LMNZxLQdUT872wNh
+Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQdUT872wNh
 
 ## Prinsipper
 - Bedre kontroll med mindre administrasjon. Ingen påkrevde felt utover tittel/navn.
@@ -29,7 +29,8 @@ Konseptdokument: https://claude.ai/artifact/P3PGk1LMNZxLQdUT872wNh
 - Tasks rett under prosjekt med delprosjekter vises i gruppen "Øvrig".
 - Plukk setter focus_date = i dag. Maks 3 fokus per dag.
 - Klokkeslett i hurtigregistrering = appointment. Uten = task.
-- Frittstående oppgaver legges i arbeidsområdet Jobb som standard.
+- Frittstående ting legges i Privat som standard (familie først, 3.12). Jobb vises bare når den er slått på.
+- Familien ser andres jobb og private avtaler bare som «Jobb»/«Opptatt» + klokkeslett (family_busy). Frister i Jobb og Privat ser bare eieren.
 
 ## Arbeidsmåte
 - Én oppgave fra byggerekkefølgen om gangen. Ikke start neste uten beskjed.
@@ -137,4 +138,10 @@ Konseptdokument: https://claude.ai/artifact/P3PGk1LMNZxLQdUT872wNh
   - setPeople «fremover» i få kall. Fokusgrensen teller bare egne (myFocus). Handlelisten lytter på DELETE uten filter.
   - Barnekode gis tilbake hvis innloggingen feiler; 1,5 s ventetid ved feil kode. /api/sted: høyst 300 Google-søk per person per døgn (usage_events «place_search»).
   - Ikke rettet ennå: invitasjon med godkjenning for voksne, kolonnerettigheter på workspaces, logging ved sletting av hele områder.
+- Familie først (3.12), etter skissene under «Familie først (desember)»: migrasjon 20261203215107_familie_forst kjørt i prod.
+  - profiles.work_enabled (sett av set_work_enabled, bare familiens admin, ikke barn). Bryter per voksen på /familie.
+  - family_busy(from, to): hvem/når/hele dagen/kind for andres private og jobbavtaler (jobb bare når slått på), maks 62 dager. src/lib/busy.ts (busyToItems), loadBusy/isMyWork i family-view.ts. Vises grå og stripete (BUSY_STYLE/EntryLink), egen jobb med JOBB-merke.
+  - board_posts (message|info|image, label, tagged, expires_on) + lagring «tavle/<familie-id>/…» (5 MB, bilder). src/lib/board.ts (8 tester), board-load.ts, actions/board.ts, Board.tsx, /tavle. Forsiden viser tavla.
+  - Meny: I dag · Kalender · Handleliste · Innboks (+ Prosjekter med jobb). PC: + Tavla, Familie, Min arbeidsdag (/plukk). Barn: samme uten jobb. Fokus på forsiden bare med jobb.
+  - Neste: påminnelser (krever web-push og VAPID-nøkler: spør først), oppfølging av vurderingen fra 3.12 (innboks-mål, barnas brukerreise, tilgang ved Jobb av, ny fase 1-liste).
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

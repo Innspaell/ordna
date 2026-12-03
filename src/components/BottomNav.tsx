@@ -6,33 +6,36 @@ import { Icon, type IconName } from "./Icons";
 
 type NavItem = { href: string; label: string; icon: IconName; mobile: boolean };
 
+/** Familie først: det alle har. */
 export const NAV: NavItem[] = [
   { href: "/", label: "I dag", icon: "today", mobile: true },
   { href: "/kalender", label: "Kalender", icon: "week", mobile: true },
+  { href: "/handleliste", label: "Handleliste", icon: "cart", mobile: true },
   { href: "/innboks", label: "Innboks", icon: "inbox", mobile: true },
-  { href: "/plukk", label: "Plukk", icon: "pick", mobile: true },
-  { href: "/prosjekter", label: "Prosjekter", icon: "projects", mobile: true },
-  { href: "/handleliste", label: "Handleliste", icon: "cart", mobile: false },
+  { href: "/tavle", label: "Tavla", icon: "board", mobile: false },
   { href: "/familie", label: "Familie", icon: "family", mobile: false },
 ];
 
-/** Barn får en enklere meny. */
-export const CHILD_NAV: NavItem[] = [
-  { href: "/", label: "I dag", icon: "today", mobile: true },
-  { href: "/kalender", label: "Kalender", icon: "week", mobile: true },
-  { href: "/handleliste", label: "Handleliste", icon: "cart", mobile: true },
-  { href: "/familie", label: "Familie", icon: "family", mobile: true },
+/** Når jobb er slått på: Min arbeidsdag (fokus og plukkliste) og Prosjekter. */
+export const WORK_NAV: NavItem[] = [
+  { href: "/plukk", label: "Min arbeidsdag", icon: "pick", mobile: false },
+  { href: "/prosjekter", label: "Prosjekter", icon: "projects", mobile: true },
 ];
+
+/** Barn: det samme som voksne, uten jobb. */
+export const CHILD_NAV: NavItem[] = NAV;
+
+const navFor = (child: boolean, work: boolean) => (child ? CHILD_NAV : work ? [...NAV, ...WORK_NAV] : NAV);
 
 export const isActive = (href: string, path: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 /** Meny nederst på mobil. */
-export function BottomNav({ inboxCount, child = false }: { inboxCount: number; child?: boolean }) {
+export function BottomNav({ inboxCount, child = false, work = false }: { inboxCount: number; child?: boolean; work?: boolean }) {
   const path = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-md items-stretch px-1 pr-[72px]">
-        {(child ? CHILD_NAV : NAV).filter((n) => n.mobile).map((l) => {
+        {navFor(child, work).filter((n) => n.mobile).map((l) => {
           const active = isActive(l.href, path);
           return (
             <Link
@@ -54,14 +57,14 @@ export function BottomNav({ inboxCount, child = false }: { inboxCount: number; c
 }
 
 /** Sidemeny på PC. */
-export function SideNav({ inboxCount, child = false }: { inboxCount: number; child?: boolean }) {
+export function SideNav({ inboxCount, child = false, work = false }: { inboxCount: number; child?: boolean; work?: boolean }) {
   const path = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-line bg-white px-3.5 py-6 md:flex">
       <Link href="/" className="px-2.5 pb-5 text-sm font-extrabold tracking-[0.1em] text-brand">
         ORDNA
       </Link>
-      {(child ? CHILD_NAV : NAV).map((l) => {
+      {navFor(child, work).map((l) => {
         const active = isActive(l.href, path);
         return (
           <Link
@@ -76,7 +79,7 @@ export function SideNav({ inboxCount, child = false }: { inboxCount: number; chi
         );
       })}
       <Link href="/ny" className="mt-4 flex items-center gap-2 rounded-lg bg-brand px-3.5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
-        <Icon name="plus" size={18} /> Ny oppgave
+        <Icon name="plus" size={18} /> Ny
       </Link>
       <div className="mt-auto flex flex-col gap-1 px-2.5 text-xs text-muted">
         {!child && <Link href="/bruk" className="hover:text-brand">Bruk</Link>}

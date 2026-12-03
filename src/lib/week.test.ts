@@ -156,3 +156,19 @@ describe("gjentakelser og avlyst", () => {
     expect(all.find((e) => e.id === "b")).toMatchObject({ repeats: false, cancelled: true });
   });
 });
+
+describe("opptatt og jobb", () => {
+  it("andres opptatt-tid og din egen jobb merkes i visningen", () => {
+    const view = buildWeek(
+      [
+        item({ id: "busy-1", kind: "appointment", title: "Jobb", starts_at: "2026-11-17T08:00:00Z", busy: "work" }),
+        item({ id: "w", kind: "appointment", title: "Kundemøte", starts_at: "2026-11-18T08:00:00Z", is_work: true }),
+      ],
+      "2026-11-16",
+      "2026-11-16",
+    );
+    const all = view.days.flatMap((d) => d.entries);
+    expect(all.find((e) => e.id === "busy-1")).toMatchObject({ busy: "work", work: false, title: "Jobb" });
+    expect(all.find((e) => e.id === "w")).toMatchObject({ busy: null, work: true });
+  });
+});
