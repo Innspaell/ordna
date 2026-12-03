@@ -7,6 +7,8 @@ import { setTaskDone } from "@/app/actions/projects";
 import { formatDate } from "@/lib/format";
 import type { DayAppointment, DayItem, TodayView as View } from "@/lib/today";
 import { APPOINTMENT_COLOR, NO_PROJECT_COLOR, projectColor, taskStatusKey } from "@/lib/ui";
+import { calendarHref } from "@/lib/calendar";
+import { tagColor } from "@/lib/people";
 import { Dot, StatusPill } from "./StatusPill";
 import { PersonBadges } from "./PersonFilter";
 import { BUSY_STYLE, WorkTag } from "./WeekView";
@@ -49,15 +51,6 @@ export function TodayView({ view, today }: { view: View; today: string }) {
         setDoneIds(new Set());
       } else router.refresh();
     });
-  }
-
-  if (view.isEmpty) {
-    return (
-      <div className="card py-6 text-center">
-        <p className="font-medium">Ingenting på planen i dag</p>
-        <p className="mt-1 text-sm text-muted">Ingen avtaler, frister eller fokus. Plukk noe fra plukklisten, eller nyt dagen.</p>
-      </div>
-    );
   }
 
   const taskSection = (title: string, items: DayItem[], tone?: "bad") =>
@@ -110,16 +103,21 @@ export function TodayView({ view, today }: { view: View; today: string }) {
   return (
     <div className="space-y-3">
       {error && <p className="text-sm text-bad">{error}</p>}
-      {view.appointments.length > 0 && (
-        <section className="card space-y-1 py-3">
-          <h2 className="h2">Avtaler i dag</h2>
-          <ul className="divide-y divide-line">
+      <section className="space-y-1.5">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[15px] font-semibold">I dag</h2>
+          <Link href={calendarHref("week", today)} className="text-[13px] font-semibold text-brand">Hele uka ›</Link>
+        </div>
+        {view.appointments.length === 0 ? (
+          <p className="rounded-[10px] border border-line bg-white px-3 py-2.5 text-sm text-muted">Ingenting i kalenderen i dag.</p>
+        ) : (
+          <ul className="space-y-1.5">
             {view.appointments.map((a) => (
               <AppointmentRow key={a.id} a={a} />
             ))}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
       {taskSection("Forfalt", view.overdue, "bad")}
       {taskSection("Frist i dag", view.dueToday)}
       {taskSection("Fokus", view.focus)}
@@ -127,34 +125,46 @@ export function TodayView({ view, today }: { view: View; today: string }) {
   );
 }
 
+const when = (a: DayAppointment) =>
+  a.all_day ? "Hele dagen" : a.starts_at ? `${time.format(new Date(a.starts_at))}${a.ends_at ? `–${time.format(new Date(a.ends_at))}` : ""}` : "";
+
+/** Én avtale som eget kort: tid til venstre, farge etter hvem det gjelder. */
 function AppointmentRow({ a }: { a: DayAppointment }) {
   if (a.busy) return <BusyRow a={a} />;
-  const when = a.all_day ? "Hele dagen" : a.starts_at ? `${time.format(new Date(a.starts_at))}${a.ends_at ? `–${time.format(new Date(a.ends_at))}` : ""}` : "";
+  const color = tagColor(a.personTags, APPOINTMENT_COLOR);
+  const sub = [a.location, a.project].filter(Boolean).join(" · ");
+  // Din egen jobb: hvitt kort med JOBB-merke. Ellers: lys bakgrunn i personens farge.
+  const style = a.work
+    ? { background: "#fff", border: "1px solid #e3e7ec", borderLeft: `4px solid ${color}` }
+    : { background: `${color}12`, borderLeft: `4px solid ${color}` };
   return (
-    <li className={`flex items-stretch gap-3 py-2 ${a.past || a.status === "cancelled" ? "opacity-50" : ""}`}>
-      <span className="w-1 shrink-0 rounded-full" style={{ background: APPOINTMENT_COLOR }} />
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-semibold tabular-nums" style={{ color: APPOINTMENT_COLOR }}>{when}</div>
-        <Link href={`/avtale/${a.id}`} className={`flex items-center gap-1.5 text-[15px] break-words hover:text-brand ${a.status === "cancelled" ? "line-through" : ""}`}>
-          {a.title}
-          {a.repeats && <RepeatIcon className="text-muted" />}
-          {a.work && <WorkTag />}
-          {a.status === "cancelled" && <span className="text-xs font-semibold text-bad no-underline">Avlyst</span>}
-        </Link>
-        {(a.project || a.person) && <div className="text-xs text-muted">{[a.person, a.project].filter(Boolean).join(" · ")}</div>}
-      </div>
-      <span className="self-center"><Badge i={a} /></span>
+    <li>
+      <Link
+        href={`/avtale/${a.id}`}
+        className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 hover:brightness-[0.98] ${a.past || a.status === "cancelled" ? "opacity-50" : ""}`}
+        style={style}
+      >
+        <span className="w-[84px] shrink-0 text-[13px] font-semibold tabular-nums" style={{ color: APPOINTMENT_COLOR }}>{when(a)}</span>
+        <div className="min-w-0 flex-1">
+          <div className={`flex items-center gap-1.5 text-sm font-semibold break-words ${a.status === "cancelled" ? "line-through" : ""}`}>
+            <span className="min-w-0">{a.title}</span>
+            {a.repeats && <RepeatIcon className="shrink-0 text-muted" />}
+            {a.status === "cancelled" && <span className="text-xs font-semibold text-bad no-underline">Avlyst</span>}
+          </div>
+          {sub && <div className="truncate text-xs text-muted">{sub}</div>}
+        </div>
+        {a.work ? <WorkTag /> : <Badge i={a} />}
+      </Link>
     </li>
   );
 }
 
-/** Andres jobb eller private avtale: grå og stripete, bare klokkeslett, kan ikke åpnes. */
+/** Andres jobb eller private avtale: grå og stripete, bare «Jobb»/«Opptatt» og klokkeslett. */
 function BusyRow({ a }: { a: DayAppointment }) {
-  const when = a.all_day ? "Hele dagen" : a.starts_at ? `${time.format(new Date(a.starts_at))}${a.ends_at ? `–${time.format(new Date(a.ends_at))}` : ""}` : "";
   return (
-    <li className={`my-1 flex items-center gap-3 rounded-lg px-3 py-2 ${a.past ? "opacity-50" : ""}`} style={BUSY_STYLE}>
-      <span className="w-24 shrink-0 text-[13px] font-semibold tabular-nums">{when}</span>
-      <span className="flex-1 text-[15px] font-semibold">{a.title}</span>
+    <li className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 ${a.past ? "opacity-50" : ""}`} style={{ background: BUSY_STYLE.background }}>
+      <span className="w-[84px] shrink-0 text-[13px] font-semibold tabular-nums text-muted">{when(a)}</span>
+      <span className="flex-1 text-sm font-semibold text-muted">{a.title}</span>
       <Badge i={a} />
     </li>
   );

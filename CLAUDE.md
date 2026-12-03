@@ -144,4 +144,10 @@ Konseptdokument (familie først, 3.12): https://claude.ai/artifact/P3PGk1LMNZxLQ
   - board_posts (message|info|image, label, tagged, expires_on) + lagring «tavle/<familie-id>/…» (5 MB, bilder). src/lib/board.ts (8 tester), board-load.ts, actions/board.ts, Board.tsx, /tavle. Forsiden viser tavla.
   - Meny: I dag · Kalender · Handleliste · Innboks (+ Prosjekter med jobb). PC: + Tavla, Familie, Min arbeidsdag (/plukk). Barn: samme uten jobb. Fokus på forsiden bare med jobb.
   - Neste: påminnelser (krever web-push og VAPID-nøkler: spør først), oppfølging av vurderingen fra 3.12 (innboks-mål, barnas brukerreise, tilgang ved Jobb av, ny fase 1-liste).
+- Grensesnitt som skissene (3.12), «Familie først (desember)» på lerretet:
+  - Forside: dato + din runde merkelapp (åpner /familie), personvelger, «I dag» med «Hele uka ›» (avtaler som egne kort i personens farge, tid til venstre, egen jobb hvit med JOBB, andres opptatt stripete), Forfalt/Frist/Fokus, Tavla-utdrag. Ukestripa er fjernet. Innboks/Min arbeidsdag bare på PC.
+  - Uke på mobil: én linje per ting, tid til høyre (short: «08:30», opptatt «09–15»), farge fra første person (tagColor), forklaring for opptatt (BusyLegend). Sted (location) vises på Dag.
+  - Tavla: «+ Nytt» oppe, Beskjeder viser også bilder som liten rad og et utdrag av Fast info. postedLabel/expiryDay i board.ts.
+  - /familie = «Administrer familie»: medlemmer med jobbryter, forklaring, + Voksen / + Barn, Din farge. Logg ut, Bruk og «Ordna på iPhone» ligger nederst her på mobil.
+- Familien lagt inn i prod 3.12: Marthe (voksen, marthe-nygaard@hotmail.com, jobb av) og Ingrid (barn). Lagt inn med SQL fordi tjenestenøkkelen ikke er tilgjengelig her.
 - Fase 1 er ferdig bygget. Neste: daglig bruk i fire uker, deretter fase 2 (kalender, gjentakelser, planlagt dag, «Venter på», tidsestimat og kapasitet).

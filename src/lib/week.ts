@@ -27,6 +27,8 @@ export type WeekItem = {
   busy?: "work" | "private" | null;
   /** Din egen ting i Jobb (vises med JOBB-merke) */
   is_work?: boolean;
+  /** Sted på avtalen */
+  location?: string | null;
 };
 
 export type PersonTag = { key: string; name: string; color: string; initial: string };
@@ -39,6 +41,9 @@ export type WeekEntry = {
   title: string;
   /** Linje over tittelen: klokkeslett, «Frist», «Fokus», «Forfalt 14.11» */
   top: string;
+  /** Kort tid til høyre på mobil: «08:30», «09–15» for opptatt, «Hele dagen». Tom for oppgaver. */
+  short: string;
+  place?: string | null;
   tone: Tone;
   projectId: string | null;
   projectName: string | null;
@@ -55,6 +60,10 @@ export type WeekEntry = {
 export type WeekDay = { date: string; wd: string; num: number; isToday: boolean; entries: WeekEntry[] };
 export type WeekRow = { id: string | null; name: string; color: string; cells: WeekEntry[][] };
 export type WeekView = { start: string; week: number; days: WeekDay[]; rows: WeekRow[] };
+
+/** «09:00»–«15:00» blir «09–15»; minutter beholdes når de ikke er null. */
+const hh = (t: string) => (t.endsWith(":00") ? t.slice(0, 2) : t);
+const compactRange = (from: string, to: string | null) => (to ? `${hh(from)}–${hh(to)}` : from);
 
 const WD = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"];
 
@@ -95,14 +104,15 @@ export function buildRange(items: WeekItem[], start: string, length: number, tod
   const todayInWeek = today >= start && today <= end;
   const placed: { date: string; entry: WeekEntry }[] = [];
 
-  const base = (i: WeekItem) => ({ id: i.id, kind: i.kind, title: i.title, projectId: i.project_id, projectName: i.project_name, personName: i.person_name ?? null, personKeys: i.person_keys ?? [], personTags: i.person_tags ?? [], repeats: !!i.series_id, cancelled: i.status === "cancelled", busy: i.busy ?? null, work: !!i.is_work });
+  const base = (i: WeekItem) => ({ id: i.id, kind: i.kind, title: i.title, projectId: i.project_id, projectName: i.project_name, personName: i.person_name ?? null, personKeys: i.person_keys ?? [], personTags: i.person_tags ?? [], repeats: !!i.series_id, cancelled: i.status === "cancelled", busy: i.busy ?? null, work: !!i.is_work, place: i.location ?? null, short: "" });
 
   for (const i of items) {
     if (i.kind === "appointment" && i.starts_at) {
       const s = osloParts(i.starts_at);
       if (s.date < start || s.date > end) continue;
       const top = i.all_day ? "Hele dagen" : i.ends_at ? `${s.time}–${osloParts(i.ends_at).time}` : s.time;
-      placed.push({ date: s.date, entry: { ...base(i), top, tone: "appt", sortKey: `0${i.all_day ? "00:00" : s.time}` } });
+      const short = i.all_day ? "Hele dagen" : i.busy ? compactRange(s.time, i.ends_at ? osloParts(i.ends_at).time : null) : s.time;
+      placed.push({ date: s.date, entry: { ...base(i), top, short, tone: "appt", sortKey: `0${i.all_day ? "00:00" : s.time}` } });
       continue;
     }
     if (i.kind !== "task" || !open(i)) continue;

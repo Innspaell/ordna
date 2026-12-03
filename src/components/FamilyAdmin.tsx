@@ -111,60 +111,64 @@ export function FamilyAdmin({ members, canAdmin }: { members: Member[]; canAdmin
 
   return (
     <div className="space-y-4">
-      <section className="card space-y-1 py-3">
-        <h2 className="h2">Medlemmer</h2>
-        {canAdmin && (
-          <p className="text-xs text-muted">
-            Med jobb på får personen Jobb med prosjekter, fokus og plukkliste. Familien ser jobbavtaler som «Jobb» og private avtaler som «Opptatt», bare med klokkeslett.
-          </p>
-        )}
-        <ul className="divide-y divide-[#f0f2f5]">
-          {members.map((m) => (
-            <li key={m.id} className="space-y-2 py-2.5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full font-semibold text-white" style={{ background: m.color }}>{m.name.charAt(0).toUpperCase()}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">
-                    {m.name} {m.me && <span className="text-xs text-muted">(deg)</span>}
-                  </div>
-                  <div className="text-xs text-muted">{m.child ? "Barn" : m.role === "owner" ? "Voksen · eier" : "Voksen"}</div>
+      <ul className="card divide-y divide-[#f0f2f5] px-4 py-0.5">
+        {members.map((m) => (
+          <li key={m.id} className="space-y-2 py-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[17px] font-bold text-white" style={{ background: m.color }}>{m.name.charAt(0).toUpperCase()}</span>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">
+                  {m.name} {m.me && <span className="text-xs font-normal text-muted">(deg)</span>}
                 </div>
-                {canAdmin && !m.child && (
+                <div className="text-xs text-muted">{m.child ? "Barn · logger inn med kode" : m.role === "owner" ? "Voksen · administrerer" : "Voksen"}</div>
+              </div>
+              {canAdmin && !m.child && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={m.work}
+                  aria-label={`Jobb for ${m.name}`}
+                  disabled={pending}
+                  onClick={() => run(() => setWorkEnabled(m.id, !m.work))}
+                  className="flex items-center gap-2 text-sm text-muted"
+                >
+                  Jobb
+                  <span className={`relative inline-block h-7 w-12 rounded-full transition ${m.work ? "bg-brand" : "bg-[#c9d0d8]"}`}>
+                    <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-all ${m.work ? "right-[3px]" : "left-[3px]"}`} />
+                  </span>
+                </button>
+              )}
+              {canAdmin && m.child && (
+                <div className="flex flex-col items-end gap-0.5">
+                  <span className="text-xs text-[#98a2b3]">Barn: ingen jobb</span>
                   <button
                     type="button"
-                    aria-pressed={m.work}
-                    disabled={pending}
-                    onClick={() => run(() => setWorkEnabled(m.id, !m.work))}
-                    className="flex items-center gap-2 text-sm text-muted"
-                  >
-                    Jobb
-                    <span className={`relative inline-block h-7 w-12 rounded-full transition ${m.work ? "bg-brand" : "bg-[#c9d0d8]"}`}>
-                      <span className={`absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white transition-all ${m.work ? "right-[3px]" : "left-[3px]"}`} />
-                    </span>
-                  </button>
-                )}
-                {canAdmin && m.child && (
-                  <button
-                    type="button"
-                    className="btn-ghost py-1.5"
+                    className="text-xs font-semibold text-brand"
                     disabled={pending}
                     onClick={() => run(() => newChildCode(m.id), (c) => c && setCodes((s) => ({ ...s, [m.id]: c })))}
                   >
                     Ny kode
                   </button>
-                )}
-              </div>
-              {codes[m.id] && <CodeBox code={codes[m.id]} name={m.name} />}
-            </li>
-          ))}
-        </ul>
-      </section>
+                </div>
+              )}
+            </div>
+            {codes[m.id] && <CodeBox code={codes[m.id]} name={m.name} />}
+          </li>
+        ))}
+      </ul>
+
+      {canAdmin && (
+        <div className="rounded-2xl bg-brand-soft px-3.5 py-3 text-[13px] leading-relaxed text-[#1f4f43]">
+          <div className="mb-1 font-bold">Når jobb er på</div>
+          Personen får Jobb med prosjekter, fokus og plukkliste. Jobbavtaler vises i familiens kalender som «Jobb» med klokkeslett. Private avtaler vises som «Opptatt». Hva det gjelder, ser bare eieren.
+        </div>
+      )}
 
       {newCode && <CodeBox code={newCode.code} name={newCode.name} />}
       {error && <p className="text-sm text-bad">{error}</p>}
 
       {canAdmin && (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button type="button" className={open === "adult" ? "btn-primary" : "btn-ghost"} onClick={() => setOpen(open === "adult" ? null : "adult")}>
             + Voksen
           </button>

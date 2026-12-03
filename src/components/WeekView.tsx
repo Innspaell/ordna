@@ -2,16 +2,16 @@ import Link from "next/link";
 import type { Tone, WeekDay, WeekEntry, WeekRow } from "@/lib/week";
 import { calendarHref } from "@/lib/calendar";
 import { APPOINTMENT_COLOR, STATUS } from "@/lib/ui";
-import { SHARED } from "@/lib/people";
+import { SHARED, tagColor } from "@/lib/people";
 import { PersonBadge, PersonBadges } from "./PersonFilter";
 import { RepeatIcon } from "./SeriesPanel";
 
 /** Tittel med gjentakelsesmerke; avlyste er overstreket. */
-export const EntryTitle = ({ e, className = "" }: { e: WeekEntry; className?: string }) => (
+export const EntryTitle = ({ e, className = "", workTag = true }: { e: WeekEntry; className?: string; workTag?: boolean }) => (
   <span className={`${className} ${e.cancelled ? "line-through opacity-70" : ""}`}>
     {e.title}
     {e.repeats && <RepeatIcon className="ml-1 inline align-[-2px] opacity-70" />}
-    {e.work && <WorkTag />}
+    {workTag && e.work && <WorkTag />}
   </span>
 );
 
@@ -46,49 +46,60 @@ export function EntryLink({ e, className, style, children }: { e: WeekEntry; cla
 
 export const href = (e: WeekEntry) => (e.kind === "appointment" ? `/avtale/${e.id}` : `/oppgave/${e.id}`);
 
-/** Mobil: én rad per dag. */
+/** Farge på en avtale: personen den gjelder (første), ellers blå. */
+export const apptColor = (e: WeekEntry) => tagColor(e.personTags, TONE.appt);
+
+/** Mobil: én rad per dag, hver ting på én linje med tid til høyre. */
 export function WeekDays({ view }: { view: View }) {
+  const anyBusy = view.days.some((d) => d.entries.some((e) => e.busy));
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white md:hidden">
-      {view.days.map((d) => (
-        <div key={d.date} className={`flex gap-3 border-t border-[#f0f2f5] px-3 py-2.5 first:border-t-0 ${d.isToday ? "bg-[#f3f8f6]" : ""}`}>
-          <Link href={calendarHref("day", d.date)} className="flex w-11 shrink-0 flex-col items-center pt-0.5" aria-label={`Vis ${d.wd} ${d.num}`}>
-            <span className={`text-[11px] font-semibold uppercase ${d.isToday ? "text-brand" : "text-muted"}`}>{d.wd}</span>
-            <span className={`text-xl font-bold ${d.isToday ? "text-brand" : ""}`}>{d.num}</span>
-          </Link>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {d.entries.length === 0 && <span className="py-1.5 text-sm text-[#98a2b3]">Ledig</span>}
-            {d.entries.map((e) => (
-              <EntryLink
-                key={`${e.id}-${e.tone}`}
-                e={e}
-                className="flex flex-col gap-px rounded-lg border-l-4 px-2.5 py-1.5"
-                style={
-                  e.tone === "appt"
-                    ? { borderColor: TONE.appt, background: `${TONE.appt}14` }
-                    : { borderColor: TONE[e.tone], background: "#fff", boxShadow: "inset 0 0 0 1px #e3e7ec" }
-                }
-              >
-                <span className="flex justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <EntryBadge e={e} />
-                    <EntryTitle e={e} className="text-sm font-semibold break-words" />
-                  </span>
+    <div className="space-y-3 md:hidden">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white">
+        {view.days.map((d) => (
+          <div key={d.date} className={`flex gap-3 border-t border-[#f0f2f5] px-3 py-2.5 first:border-t-0 ${d.isToday ? "bg-[#f3f5f7]" : ""}`}>
+            <Link href={calendarHref("day", d.date)} className="flex w-11 shrink-0 flex-col items-center pt-0.5" aria-label={`Vis ${d.wd} ${d.num}`}>
+              <span className={`text-[11px] font-semibold uppercase ${d.isToday ? "text-brand" : "text-muted"}`}>{d.wd}</span>
+              <span className={`text-xl font-bold ${d.isToday ? "text-brand" : ""}`}>{d.num}</span>
+            </Link>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {d.entries.length === 0 && <span className="py-1.5 text-sm text-[#98a2b3]">Ledig</span>}
+              {d.entries.map((e) => (
+                <EntryLink key={`${e.id}-${e.tone}`} e={e} className="flex min-h-[30px] items-center gap-2 rounded-lg border-l-[3px] px-2 py-1" style={entryStyle(e)}>
+                  <EntryBadge e={e} />
+                  <EntryTitle e={e} workTag={false} className={`min-w-0 flex-1 text-sm font-semibold break-words ${e.busy ? "text-muted" : ""}`} />
+                  {e.work && <WorkTag />}
                   {e.tone === "appt" ? (
-                    <span className="text-[11px] font-semibold" style={{ color: TONE.appt }}>Avtale</span>
+                    <span className="shrink-0 text-[13px] text-muted tabular-nums">{e.short}</span>
                   ) : (
-                    <span className="h-fit rounded px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white" style={{ background: TONE[e.tone] }}>
-                      {LABEL[e.tone]}
+                    <span className="h-fit shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white" style={{ background: TONE[e.tone] }}>
+                      {e.top}
                     </span>
                   )}
-                </span>
-                <span className="text-xs text-muted">{[e.tone === "appt" ? e.top : e.top !== LABEL[e.tone] ? e.top : null, e.personName, e.projectName].filter(Boolean).join(" · ")}</span>
-              </EntryLink>
-            ))}
+                </EntryLink>
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
+      {anyBusy && <BusyLegend />}
     </div>
+  );
+}
+
+/** Stil på én ting i uka: avtaler i personens farge, din jobb hvit, oppgaver hvite med farget kant. */
+function entryStyle(e: WeekEntry): React.CSSProperties {
+  if (e.tone !== "appt") return { borderColor: TONE[e.tone], background: "#fff", boxShadow: "inset 0 0 0 1px #e3e7ec" };
+  const c = apptColor(e);
+  return e.work ? { borderColor: c, background: "#fff", boxShadow: "inset 0 0 0 1px #e3e7ec" } : { borderColor: c, background: `${c}14` };
+}
+
+/** Forklaring under kalenderen når andres opptatt-tid vises. */
+export function BusyLegend() {
+  return (
+    <p className="flex items-center gap-2 text-xs text-muted">
+      <span className="inline-block h-3 w-[18px] rounded" style={{ background: BUSY_STYLE.background }} />
+      Andres jobb og private avtaler: bare klokkeslett
+    </p>
   );
 }
 

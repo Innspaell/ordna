@@ -5,11 +5,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { createPost, deletePost } from "@/app/actions/board";
-import { BOARD_TABS, expiryChoices, expiryLabel, type BoardKind } from "@/lib/board";
+import { BOARD_TABS, expiryChoices, expiryDay, expiryLabel, postedLabel, type BoardKind } from "@/lib/board";
 import type { Board, BoardPerson, BoardPost } from "@/lib/board-load";
 
-const when = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", weekday: "short", day: "numeric", month: "short" });
 const NOTE_BG = ["#fff8d6", "#e7f1fb", "#e5f4e4", "#f9ece7"];
+const NOTE_LINE = ["#f2e3a3", "#cfe0f2", "#c9e5c6", "#efd5ca"];
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const Avatar = ({ p, size = 18 }: { p: BoardPerson; size?: number }) => (
   <span title={p.name} className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white" style={{ background: p.color, width: size, height: size, fontSize: size / 2 }}>
@@ -18,35 +19,54 @@ const Avatar = ({ p, size = 18 }: { p: BoardPerson; size?: number }) => (
 );
 
 function Meta({ post, today }: { post: BoardPost; today: string }) {
+  const soon = post.expiresOn && post.expiresOn <= addDay(today);
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
       {post.author && <Avatar p={post.author} />}
-      <span>{post.author?.name ?? "Ukjent"} · {when.format(new Date(post.createdAt))}</span>
-      {post.tagged.length > 0 && <span>· til {post.tagged.map((t) => t.name).join(", ")}</span>}
-      {post.kind !== "info" && <span>· {expiryLabel(post.expiresOn, today)}</span>}
+      <span>{post.author?.name ?? "Ukjent"} · {postedLabel(post.createdAt, today)} · til {post.tagged.length ? post.tagged.map((t) => t.name).join(", ") : "alle"}</span>
+      {post.kind !== "info" && post.expiresOn && <span className={soon ? "text-[#c2410c]" : ""}>· {expiryLabel(post.expiresOn, today)}</span>}
     </div>
   );
 }
 
+/** Liten × øverst til høyre på en lapp. */
+const RemoveButton = ({ disabled, onClick }: { disabled: boolean; onClick: () => void }) => (
+  <button type="button" aria-label="Fjern" title="Fjern" disabled={disabled} onClick={onClick} className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none text-muted hover:bg-black/5 hover:text-bad">
+    ×
+  </button>
+);
+
+const addDay = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
 /** Utdrag på forsiden: de nyeste beskjedene og bildene. */
-export function BoardPreview({ posts }: { posts: BoardPost[] }) {
+export function BoardPreview({ posts, today }: { posts: BoardPost[]; today: string }) {
   const shown = posts.filter((p) => p.kind !== "info").slice(0, 4);
   return (
     <section className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h2 className="h2">Tavla</h2>
-        <Link href="/tavle" className="text-sm font-semibold">{shown.length ? "Se alt ›" : "Skriv en beskjed ›"}</Link>
+        <h2 className="text-[15px] font-semibold">Tavla</h2>
+        <Link href="/tavle" className="text-[13px] font-semibold text-brand">{shown.length ? "Se alt ›" : "Skriv en beskjed ›"}</Link>
       </div>
       {shown.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
-          {shown.map((p, i) => (
-            <Link key={p.id} href="/tavle" className="flex flex-col gap-1.5 rounded-xl p-3" style={{ background: NOTE_BG[i % NOTE_BG.length] }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- midlertidige lenker fra lagringen */}
-              {p.imageUrl && <img src={p.imageUrl} alt="" className="h-20 w-full rounded-lg object-cover" />}
-              <span className="line-clamp-3 text-sm break-words">{p.body}</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted">{p.author && <Avatar p={p.author} />}{p.author?.name}</span>
-            </Link>
-          ))}
+          {shown.map((p, i) => {
+            const until = expiryDay(p.expiresOn, today);
+            return (
+              <Link key={p.id} href="/tavle" className="flex flex-col gap-1.5 rounded-xl px-3 py-2.5" style={{ background: NOTE_BG[i % NOTE_BG.length] }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- midlertidige lenker fra lagringen */}
+                {p.imageUrl && <img src={p.imageUrl} alt="" className="h-20 w-full rounded-lg object-cover" />}
+                <span className="line-clamp-3 text-sm leading-snug break-words">{p.body}</span>
+                <span className="flex items-center gap-1.5 text-[11px] text-muted">
+                  {p.author && <Avatar p={p.author} />}
+                  {cap(postedLabel(p.createdAt, today))}{until ? ` · til ${until}` : ""}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       )}
     </section>
@@ -61,7 +81,9 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ body: "", label: "", tagged: [] as string[], expires: null as string | null, file: null as File | null });
-  const posts = board.posts.filter((p) => p.kind === tab);
+  // Beskjeder viser også bilder (som liten rad); Bilder viser dem store
+  const posts = board.posts.filter((p) => p.kind === tab || (tab === "message" && p.kind === "image"));
+  const info = board.posts.filter((p) => p.kind === "info");
 
   const reset = () => setForm({ body: "", label: "", tagged: [], expires: null, file: null });
 
@@ -99,6 +121,14 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
 
   return (
     <div className="space-y-4">
+      <header className="flex items-center justify-between">
+        <h1 className="h1 md:text-3xl">Tavla</h1>
+        {!open && (
+          <button type="button" className="btn-primary py-2" onClick={() => setOpen(true)}>
+            + Nytt
+          </button>
+        )}
+      </header>
       <div className="flex gap-1 rounded-xl bg-[#e9edf1] p-1" role="tablist">
         {BOARD_TABS.map((t) => (
           <button key={t.kind} type="button" role="tab" aria-selected={tab === t.kind} onClick={() => { setTab(t.kind); setOpen(false); }} className={`flex-1 rounded-lg py-1.5 text-sm ${tab === t.kind ? "bg-white font-semibold text-brand shadow-sm" : "text-muted"}`}>
@@ -107,11 +137,7 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
         ))}
       </div>
 
-      {!open ? (
-        <button type="button" className="btn-primary w-full" onClick={() => setOpen(true)}>
-          {tab === "message" ? "+ Ny beskjed" : tab === "info" ? "+ Ny fast info" : "+ Nytt bilde"}
-        </button>
-      ) : (
+      {open && (
         <form onSubmit={submit} className="card space-y-3">
           {tab === "info" && (
             <div>
@@ -178,23 +204,59 @@ export function BoardPage({ board, today }: { board: Board; today: string }) {
           </ul>
         )
       ) : (
-        <ul className="space-y-2">
-          {posts.map((p, i) => (
-            <li key={p.id} className="space-y-2 rounded-xl p-3" style={{ background: tab === "message" ? NOTE_BG[i % NOTE_BG.length] : "#fff", border: tab === "image" ? "1px solid #e3e7ec" : undefined }}>
-              {p.imageUrl && (
-                <a href={p.imageUrl} target="_blank" rel="noopener noreferrer">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- midlertidige lenker fra lagringen */}
-                  <img src={p.imageUrl} alt={p.body} className="max-h-80 w-full rounded-lg object-contain" />
-                </a>
-              )}
-              <p className="text-[15px] break-words whitespace-pre-line">{p.body}</p>
-              <div className="flex items-center justify-between gap-2">
-                <Meta post={p} today={today} />
-                {(p.mine || board.canAdmin) && <button type="button" className="text-xs text-muted hover:text-bad" disabled={pending} onClick={() => remove(p.id)}>Fjern</button>}
-              </div>
-            </li>
-          ))}
+        <ul className="space-y-2.5">
+          {posts.map((p, i) =>
+            tab === "message" && p.kind === "image" ? (
+              <li key={p.id} className="relative flex gap-3 rounded-xl border border-line bg-white p-3 pr-8">
+                {p.imageUrl && (
+                  <a href={p.imageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- midlertidige lenker fra lagringen */}
+                    <img src={p.imageUrl} alt={p.body} className="h-[72px] w-[72px] rounded-lg object-cover" />
+                  </a>
+                )}
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="text-[15px] break-words whitespace-pre-line">{p.body}</p>
+                  <div>
+                    <Meta post={p} today={today} />
+                    {(p.mine || board.canAdmin) && <RemoveButton disabled={pending} onClick={() => remove(p.id)} />}
+                  </div>
+                </div>
+              </li>
+            ) : (
+              <li
+                key={p.id}
+                className="relative space-y-1.5 rounded-xl py-3 pr-8 pl-3.5"
+                style={tab === "message" ? { background: NOTE_BG[i % NOTE_BG.length], border: `1px solid ${NOTE_LINE[i % NOTE_LINE.length]}` } : { background: "#fff", border: "1px solid #e3e7ec" }}
+              >
+                {p.imageUrl && (
+                  <a href={p.imageUrl} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- midlertidige lenker fra lagringen */}
+                    <img src={p.imageUrl} alt={p.body} className="max-h-80 w-full rounded-lg object-contain" />
+                  </a>
+                )}
+                <p className="text-[15px] break-words whitespace-pre-line">{p.body}</p>
+                <div>
+                  <Meta post={p} today={today} />
+                  {(p.mine || board.canAdmin) && <RemoveButton disabled={pending} onClick={() => remove(p.id)} />}
+                </div>
+              </li>
+            ),
+          )}
         </ul>
+      )}
+
+      {tab === "message" && info.length > 0 && (
+        <section className="space-y-2">
+          <button type="button" onClick={() => setTab("info")} className="text-xs font-bold tracking-[0.06em] text-muted uppercase">Fast info ›</button>
+          <ul className="card divide-y divide-[#f0f2f5] py-1">
+            {info.slice(0, 3).map((p) => (
+              <li key={p.id} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="text-sm">{p.label}</span>
+                <span className="truncate text-sm font-semibold">{p.body}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

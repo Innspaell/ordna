@@ -92,7 +92,7 @@ export function PersonBadges({ tags }: { tags?: { key: string; name: string; col
   return (
     <span className="flex shrink-0 -space-x-1.5" aria-label={tags.map((t) => t.name).join(", ")}>
       {tags.map((t) => (
-        <span key={t.key} className="rounded-full ring-2 ring-white">
+        <span key={t.key} className={`rounded-full ${tags.length > 1 ? "ring-2 ring-white" : ""}`}>
           <PersonBadge name={t.name} color={t.color} initial={t.initial} />
         </span>
       ))}

@@ -15,6 +15,7 @@ export default async function FamilyPage() {
       <main className="page space-y-4">
         <h1 className="h1 md:text-3xl">Familie</h1>
         <CreateFamily />
+        <MobileLinks child={false} />
       </main>
     );
   }
@@ -29,19 +30,32 @@ export default async function FamilyPage() {
     .sort((a, b) => Number(a.child) - Number(b.child) || a.name.localeCompare(b.name, "nb"));
   const myRole = members.find((m) => m.me)?.role;
   const canAdmin = myRole === "owner" || myRole === "admin";
-  const { data: list } = await supabase.from("projects").select("id").eq("workspace_id", fam.id).eq("kind", "list").limit(1).maybeSingle();
 
   return (
-    <main className="page space-y-4">
-      <header className="flex items-end justify-between">
-        <h1 className="h1 md:text-3xl">{fam.name}</h1>
-        {list && <Link href="/handleliste" className="text-sm font-semibold text-brand">Handleliste ›</Link>}
-      </header>
+    <main className="page max-w-xl space-y-4 md:max-w-2xl">
+      <div>
+        <Link href="/" className="text-sm text-brand md:hidden">‹ Tilbake</Link>
+        <h1 className="h1 mt-1 md:text-3xl">{canAdmin ? "Administrer familie" : fam.name}</h1>
+      </div>
+      <FamilyAdmin members={members} canAdmin={canAdmin} />
+      {members.find((m) => m.me) && <MyColor color={members.find((m) => m.me)!.color} />}
       <p className="text-sm text-muted">
         Skriv <span className="font-medium text-ink">#familie</span> for å legge noe i Familie, og <span className="font-medium text-ink">@navn</span> for hvem det gjelder. For eksempel «Fotball tirsdag kl 17 @{members.find((m) => m.child)?.name ?? "navn"} #familie».
       </p>
-      {members.find((m) => m.me) && <MyColor color={members.find((m) => m.me)!.color} />}
-      <FamilyAdmin members={members} canAdmin={canAdmin} />
+      <MobileLinks child={!!members.find((m) => m.me)?.child} />
     </main>
+  );
+}
+
+/** Mobil: det som står nederst i sidemenyen på PC. */
+function MobileLinks({ child }: { child: boolean }) {
+  return (
+    <div className="flex items-center justify-center gap-5 pt-2 text-sm text-muted md:hidden">
+      <Link href="/snarvei" className="hover:text-brand">Ordna på iPhone</Link>
+      {!child && <Link href="/bruk" className="hover:text-brand">Bruk</Link>}
+      <form action="/auth/logout" method="post">
+        <button className="hover:text-ink">Logg ut</button>
+      </form>
+    </div>
   );
 }

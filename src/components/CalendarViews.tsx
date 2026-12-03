@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { WeekDay } from "@/lib/week";
 import { calendarHref, inMonth } from "@/lib/calendar";
-import { BUSY_STYLE, EntryBadge, EntryLink, EntryTitle, LABEL, TONE } from "./WeekView";
+import { apptColor, BUSY_STYLE, EntryBadge, EntryLink, EntryTitle, LABEL, TONE } from "./WeekView";
 
 /** Dag: alt på én dag, avtaler først etter tid. Samme kort på mobil og PC. */
 export function DayList({ day }: { day: WeekDay }) {
@@ -20,14 +20,14 @@ export function DayList({ day }: { day: WeekDay }) {
           <EntryLink
             e={e}
             className="flex items-center gap-3 rounded-xl border border-line border-l-[5px] bg-white px-4 py-3 hover:border-brand/40"
-            style={{ borderLeftColor: TONE[e.tone] }}
+            style={{ borderLeftColor: e.tone === "appt" ? apptColor(e) : TONE[e.tone] }}
           >
             <span className="w-24 shrink-0 text-sm font-semibold tabular-nums" style={{ color: e.tone === "appt" ? TONE.appt : "#5b6673" }}>
               {e.tone === "appt" ? e.top : ""}
             </span>
             <div className="min-w-0 flex-1">
               <EntryTitle e={e} className="block text-[15px] break-words" />
-              {(e.projectName || e.personName) && <div className="text-xs text-muted">{[e.personName, e.projectName].filter(Boolean).join(" · ")}</div>}
+              {(e.place || e.projectName || e.personName) && <div className="text-xs text-muted">{[e.place, e.personName, e.projectName].filter(Boolean).join(" · ")}</div>}
             </div>
             <EntryBadge e={e} />
             <span className="rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap text-white" style={{ background: TONE[e.tone] }}>
@@ -67,12 +67,12 @@ export function MonthGrid({ days, shown }: { days: WeekDay[]; shown: string }) {
               </span>
               <span className="flex flex-wrap justify-center gap-1 md:hidden">
                 {d.entries.slice(0, 4).map((e) => (
-                  <span key={`${e.id}-${e.tone}`} className="h-1.5 w-1.5 rounded-full" style={{ background: TONE[e.tone] }} />
+                  <span key={`${e.id}-${e.tone}`} className="h-1.5 w-1.5 rounded-full" style={{ background: e.busy ? "#c9d0d8" : e.tone === "appt" ? apptColor(e) : TONE[e.tone] }} />
                 ))}
               </span>
               <span className="hidden flex-col gap-1 md:flex">
                 {d.entries.slice(0, 3).map((e) => (
-                  <span key={`${e.id}-${e.tone}`} className={`truncate rounded px-1.5 py-0.5 text-xs font-medium text-white ${e.cancelled ? "line-through opacity-60" : ""}`} style={e.busy ? BUSY_STYLE : { background: TONE[e.tone] }}>
+                  <span key={`${e.id}-${e.tone}`} className={`truncate rounded px-1.5 py-0.5 text-xs font-medium text-white ${e.cancelled ? "line-through opacity-60" : ""}`} style={e.busy ? BUSY_STYLE : { background: e.tone === "appt" ? apptColor(e) : TONE[e.tone] }}>
                     {e.tone === "appt" && e.top !== "Hele dagen" ? `${e.top.slice(0, 5)} ` : ""}
                     {e.title}
                   </span>

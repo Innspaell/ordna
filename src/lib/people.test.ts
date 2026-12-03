@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PERSON_COLORS, SHARED, defaultSelection, isShown, isMyFocus, parseSelection, personColor, personKeys, serializeSelection, togglePerson } from "./people";
+import { PERSON_COLORS, SHARED, defaultSelection, isShown, isMyFocus, parseSelection, personColor, personKeys, serializeSelection, tagColor, togglePerson } from "./people";
 
 const me = "p-me";
 
@@ -69,5 +69,13 @@ describe("personColor", () => {
   });
   it("ukjent farge faller tilbake til paletten", () => {
     expect(PERSON_COLORS).toContain(personColor({ id: "abc", color: "#ff0000" }));
+  });
+});
+
+describe("tagColor", () => {
+  it("første person bestemmer fargen; ingen person gir reserven", () => {
+    expect(tagColor([{ color: "#be185d" }, { color: "#7c3aed" }], "#1d5fbf")).toBe("#be185d");
+    expect(tagColor([], "#1d5fbf")).toBe("#1d5fbf");
+    expect(tagColor(undefined, "#1d5fbf")).toBe("#1d5fbf");
   });
 });

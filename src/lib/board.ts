@@ -25,11 +25,33 @@ export function expiryChoices(today: string): { label: string; value: string | n
   return choices;
 }
 
+const ddmm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+
+/** Siste dag kort: «i kveld», «i morgen», ukedag de neste seks dagene, ellers dato. */
+export function expiryDay(expires: string | null, today: string): string | null {
+  if (!expires) return null;
+  if (expires === today) return "i kveld";
+  if (expires === addDays(today, 1)) return "i morgen";
+  if (expires > today && expires < addDays(today, 7)) return WEEKDAY[dow(expires)].toLowerCase();
+  return ddmm(expires);
+}
+
 export function expiryLabel(expires: string | null, today: string): string {
-  if (!expires) return "til den fjernes";
-  if (expires === today) return "forsvinner i kveld";
-  if (expires === addDays(today, 1)) return "til i morgen";
-  return `til ${expires.slice(8, 10)}.${expires.slice(5, 7)}.`;
+  const day = expiryDay(expires, today);
+  return day ? `forsvinner ${day}` : "til den fjernes";
+}
+
+const osloDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Oslo", year: "numeric", month: "2-digit", day: "2-digit" });
+const osloTime = new Intl.DateTimeFormat("nb-NO", { timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit" });
+
+/** Når lappen ble skrevet: «i dag 08:12», «i går», ukedag siste uka, ellers dato. */
+export function postedLabel(createdAt: string, today: string): string {
+  const d = new Date(createdAt);
+  const day = osloDate.format(d);
+  if (day === today) return `i dag ${osloTime.format(d)}`;
+  if (day === addDays(today, -1)) return "i går";
+  if (day > addDays(today, -7)) return WEEKDAY[dow(day)].toLowerCase();
+  return ddmm(day);
 }
 
 export const isActivePost = (p: { expires_on: string | null }, today: string) => !p.expires_on || p.expires_on >= today;

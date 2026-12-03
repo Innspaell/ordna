@@ -172,3 +172,26 @@ describe("opptatt og jobb", () => {
     expect(all.find((e) => e.id === "w")).toMatchObject({ busy: null, work: true });
   });
 });
+
+describe("kort tid på én linje (mobil)", () => {
+  const start = "2026-11-16";
+  const today = "2026-11-16";
+  it("vanlige avtaler: starttid; opptatt: kort tidsrom; hele dagen og sted", () => {
+    const w = buildWeek(
+      [
+        item({ id: "a", kind: "appointment", title: "Kundemøte", starts_at: "2026-11-16T07:30:00Z", ends_at: "2026-11-16T14:30:00Z", location: "Teams" }),
+        item({ id: "b", kind: "appointment", title: "Jobb", starts_at: "2026-11-16T08:00:00Z", ends_at: "2026-11-16T14:00:00Z", busy: "work" }),
+        item({ id: "c", kind: "appointment", title: "Opptatt", starts_at: "2026-11-16T09:15:00Z", ends_at: "2026-11-16T11:00:00Z", busy: "private" }),
+        item({ id: "d", kind: "appointment", title: "Ferie", starts_at: "2026-11-15T23:00:00Z", all_day: true }),
+      ],
+      start,
+      today,
+    );
+    expect(w.days[0].entries.map((e) => [e.title, e.short, e.place ?? null])).toEqual([
+      ["Ferie", "Hele dagen", null],
+      ["Kundemøte", "08:30", "Teams"],
+      ["Jobb", "09–15", null],
+      ["Opptatt", "10:15–12", null],
+    ]);
+  });
+});

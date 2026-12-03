@@ -12,13 +12,15 @@ export default async function TavlePage() {
   const board = await loadBoard(supabase, today);
   return (
     <main className="page max-w-xl space-y-4 md:max-w-2xl">
-      <h1 className="h1 md:text-3xl">Tavla</h1>
       {board ? (
         <BoardPage board={board} today={today} />
       ) : (
+        <>
+        <h1 className="h1 md:text-3xl">Tavla</h1>
         <p className="card text-sm text-muted">
           Tavla hører til familien. <Link href="/familie" className="font-semibold">Opprett familien først ›</Link>
         </p>
+        </>
       )}
     </main>
   );

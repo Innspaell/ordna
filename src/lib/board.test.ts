@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expiryChoices, expiryLabel, isActivePost, postInput } from "./board";
+import { expiryChoices, expiryDay, expiryLabel, isActivePost, postedLabel, postInput } from "./board";
 
 const TODAY = "2026-12-03"; // torsdag
 
@@ -19,8 +19,23 @@ describe("expiryLabel", () => {
   it("sier når den forsvinner", () => {
     expect(expiryLabel(null, TODAY)).toBe("til den fjernes");
     expect(expiryLabel("2026-12-03", TODAY)).toBe("forsvinner i kveld");
-    expect(expiryLabel("2026-12-04", TODAY)).toBe("til i morgen");
-    expect(expiryLabel("2026-12-17", TODAY)).toBe("til 17.12.");
+    expect(expiryLabel("2026-12-04", TODAY)).toBe("forsvinner i morgen");
+    expect(expiryLabel("2026-12-06", TODAY)).toBe("forsvinner søndag");
+    expect(expiryLabel("2026-12-17", TODAY)).toBe("forsvinner 17.12.");
+  });
+  it("kort form på forsiden", () => {
+    expect(expiryDay(null, TODAY)).toBeNull();
+    expect(expiryDay("2026-12-05", TODAY)).toBe("lørdag");
+    expect(expiryDay("2026-12-10", TODAY)).toBe("10.12.");
+  });
+});
+
+describe("postedLabel", () => {
+  it("i dag med klokkeslett, i går, ukedag, ellers dato", () => {
+    expect(postedLabel("2026-12-03T07:12:00Z", TODAY)).toBe("i dag 08:12");
+    expect(postedLabel("2026-12-02T18:00:00Z", TODAY)).toBe("i går");
+    expect(postedLabel("2026-11-30T10:00:00Z", TODAY)).toBe("mandag");
+    expect(postedLabel("2026-11-20T10:00:00Z", TODAY)).toBe("20.11.");
   });
 });
 

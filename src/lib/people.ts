@@ -49,6 +49,9 @@ export function togglePerson(sel: string[], key: string, all: string[]): string[
   return all.filter((k) => next.has(k));
 }
 
+/** Fargen til tingen: første person på den, ellers reserven. */
+export const tagColor = (tags: { color: string }[] | undefined, fallback: string) => tags?.[0]?.color ?? fallback;
+
 /** Vises når minst én av personene på tingen er valgt. */
 export const isShown = (keys: string[], sel: string[]) => keys.some((k) => sel.includes(k));
 

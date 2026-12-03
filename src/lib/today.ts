@@ -26,6 +26,8 @@ export type DayItem = {
   busy?: "work" | "private" | null;
   /** Din egen ting i Jobb */
   work?: boolean;
+  /** Sted på avtalen */
+  location?: string | null;
 };
 
 export type DayAppointment = DayItem & { past: boolean };
